@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <string>
+#include <string_view>
 #include <system_error>
 #include <tuple>
 #include <utility>
@@ -165,6 +167,34 @@ TEST_CASE("A job waits for correlated fresh Idle after the final acknowledgment"
     CHECK(rig.job.snapshot().state == JobState::finalizing);
     rig.job.on_saved(std::nullopt, rig.now);
     CHECK(rig.job.snapshot().state == JobState::completed);
+}
+
+TEST_CASE("Program end waits for buffered motion to reach correlated Idle") {
+    std::string_view ending;
+    SECTION("M2") { ending = "M2"; }
+    SECTION("M30 with another word and a leading zero") { ending = "M5M030"; }
+    auto source = std::string{"G1X200F300\nG1Y300\n"};
+    source.append(ending);
+    JobHarness rig(std::get<core::Program>(core::parse_program(source, kLineLimit)));
+    rig.start();
+    rig.accept(1);
+    rig.accept(2);
+
+    rig.job.on_controller(rig.status(ControllerState::idle, std::nullopt), rig.now);
+    const auto deadline = rig.now + machine::SessionOptions::kDefaultReplyTimeout;
+    while (rig.now <= deadline) {
+        rig.response(ControllerState::run);
+        rig.now += 1s;
+        rig.job.tick(rig.now);
+    }
+
+    CHECK(rig.job.snapshot().progress.completed == 0);
+    rig.response(ControllerState::idle);
+    const auto boundary = std::get<core::JobRecord>(rig.actions.back());
+    CHECK(boundary.snapshot.progress.completed == 2);
+    CHECK_FALSE(boundary.terminal);
+    rig.job.on_saved(std::nullopt, rig.now);
+    CHECK(std::get<SendJobLine>(rig.actions.back()).text == ending);
 }
 
 TEST_CASE("Unknown positions record progress and leave a checkpoint ineligible") {

@@ -3,6 +3,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "sentinel/core/preflight.hpp"
+
 namespace sentinel::machine {
 namespace {
 
@@ -86,8 +88,10 @@ void Job::advance(Clock::time_point now) {
         interrupt(JobState::uncertain, "no correlated controller observation", true);
         return;
     }
-    if (snapshot_.state == JobState::running && interval_.count() > 0 && now >= checkpoint_due_ &&
-        queued_ > snapshot_.progress.completed) {
+    if (snapshot_.state == JobState::running && queued_ > snapshot_.progress.completed &&
+        ((interval_.count() > 0 && now >= checkpoint_due_) ||
+         (queued_ + 1 == program_.lines.size() &&
+          core::is_program_end_block(program_.lines.back().text)))) {
         snapshot_.state = JobState::draining;
     }
     if (snapshot_.state == JobState::running &&

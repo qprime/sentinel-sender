@@ -601,6 +601,12 @@ std::optional<Failure> check_marker_block(const Block& block, const Path& before
 
 }  // namespace
 
+bool is_program_end_block(std::string_view line) {
+    const auto block = read_block(line);
+    const auto* parsed = std::get_if<Block>(&block);
+    return parsed != nullptr && parsed->program_end;
+}
+
 std::optional<Failure> check_probe_travel(const Coordinates& start, double travel_mm,
                                           const Envelope& envelope,
                                           const TravelPrecision& precision) {

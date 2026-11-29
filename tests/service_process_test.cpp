@@ -1748,14 +1748,15 @@ TEST_CASE("Interrupted managed streaming never starts the normal finish", "[mana
     rig.controller->accept_program();
     const auto submitted = run_managed(rig, *client, "marker");
     REQUIRE(submitted.at("outcome") == "accepted");
-    constexpr unsigned kMarkerBlocks = 8;
-    eventually([&] { return rig.controller->program_lines() == kMarkerBlocks; });
+    constexpr unsigned kMarkerBlocksBeforeProgramEnd = 7;
+    eventually([&] { return rig.controller->program_lines() == kMarkerBlocksBeforeProgramEnd; });
     SECTION("confirmed hold remains gated") { check_marker_hold(*client, submitted); }
     SECTION("abort resets the controller") { check_marker_abort(*client, submitted); }
     SECTION("alarm invalidates the run") {
         rig.controller->alarm();
         CHECK(wait_operation(*client, submitted).at("outcome") == "interrupted");
     }
+    CHECK(rig.controller->program_lines() == kMarkerBlocksBeforeProgramEnd);
     check_no_marker_finish(*rig.controller);
 }
 

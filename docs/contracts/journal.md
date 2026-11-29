@@ -59,7 +59,10 @@ A recovered run has a new ID and starts its counters at the selected checkpoint'
 At a periodic checkpoint, Sender stops adding lines, drains the accepted prefix to
 Idle and saves it before offering more lines. On a representative long cut, tune
 `checkpoint_seconds` to balance planner drains and the amount of work replayed after an
-interruption. A hold can be recorded once the controller confirms it. A held queue
+interruption. Before sending a terminal `M2` or `M30` block, Sender also drains
+and records the preceding motion, even when periodic checkpoints are disabled.
+GRBL waits for its motion queue to empty before acknowledging program end.
+A hold can be recorded once the controller confirms it. A held queue
 may include partially executed motion, so a hold record preserves the previous
 eligible boundary. A rejected line, alarm, loss of connection, or unconfirmed stop
 records the observed outcome and clears affected position evidence. An explicit

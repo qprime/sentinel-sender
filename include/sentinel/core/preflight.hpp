@@ -4,6 +4,7 @@
 #include <array>
 #include <optional>
 #include <stop_token>
+#include <string_view>
 
 #include "sentinel/core/program.hpp"
 
@@ -39,6 +40,7 @@ struct TravelPrecision {
 
 inline constexpr double kManagedPositionToleranceMm = 0.04;
 
+[[nodiscard]] bool is_program_end_block(std::string_view line);
 [[nodiscard]] Result<ManagedRunEvidence> plan_managed_run(const Program& program,
                                                           const PreflightStart& start,
                                                           const Envelope& envelope,
