@@ -46,4 +46,4 @@ workflow and does not invoke the original run's managed finish.
 
 A failure during preparation or positioning ends the active recovery attempt. The service records interruption when a new durable run was already staged and inhibits any further replay. If a generated controller command might still be pending or the spindle might be running, the service requests a controller reset. A new attempt requires fresh setup and a verified controller state. The previous checkpoint remains available for reassessment. If the staged bytes were changed or lost, stop the service and restore the exact original bytes to that run’s `program.nc`, or start a new job. The new run's journal ties the selected checkpoint and setup, positioning, and spindle approvals to its result.
 
-Supervised Raspberry Pi validation and machine-specific clearance settings are tracked in [#22](https://github.com/qprime/SentinelSender/issues/22).
+Supervised Raspberry Pi validation and machine-specific clearance settings are tracked in [#22](https://github.com/qprime/sentinel-sender/issues/22).

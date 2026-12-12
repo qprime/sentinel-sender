@@ -1,6 +1,6 @@
-# SentinelSender
+# Sentinel Sender
 
-SentinelSender is a headless CNC service for a Raspberry Pi connected to a GRBL 1.1 controller over USB serial. Start a G-code job from a terminal or a script, and a separate client can follow the same run, read controller state, and see alarms.
+Sentinel Sender is a headless CNC service for a Raspberry Pi connected to a GRBL 1.1 controller over USB serial. Start a G-code job from a terminal or a script, and a separate client can follow the same run, read controller state, and see alarms.
 
 The service owns the controller connection and exposes a local JSON API. The included `sentinel-sender` CLI uses that API for everyday machine operations such as homing, jogging, setting work zero, and running jobs.
 
@@ -42,8 +42,8 @@ For component diagrams and code entry points, see the [architecture map](docs/co
 Build and run the tests on a development machine with Git, a C++20 compiler, CMake 3.28 or newer, and Ninja. The test suite uses simulated controllers and runs without a connected CNC. The first configure downloads the pinned dependencies.
 
 ```sh
-git clone https://github.com/qprime/SentinelSender.git
-cd SentinelSender
+git clone https://github.com/qprime/sentinel-sender.git
+cd sentinel-sender
 cmake --preset dev
 cmake --build --preset dev --parallel 2
 ctest --preset dev
@@ -64,7 +64,7 @@ The [machine fixtures](fixtures/machines/) record reference connection and trave
 
 ## Genmitsu lab notes
 
-These observations are from supervised tests on the lab Genmitsu with the spindle removed. Use them as a baseline for the [Pi hardware acceptance tests](https://github.com/qprime/SentinelSender/issues/22).
+These observations are from supervised tests on the lab Genmitsu with the spindle removed. Use them as a baseline for the [Pi hardware acceptance tests](https://github.com/qprime/sentinel-sender/issues/22).
 
 - **Connection.** The lab adapter used `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` at **115200 baud, 8N1** and enumerated as `/dev/ttyUSB0`. The controller reported `Grbl 1.1f` and build `GD32 V2.1.20220827`. Status reports included four position values (X, Y, Z, A).
 - **Axis directions and home.** The operator confirmed **+X right**, **+Y toward the back**, and **−Z down** using 10 mm jogs at 120 mm/min. Home ends left/front/top after 2 mm pull-off; this OEM build reports machine `(0,0,0)` there. A later spindle-off 50 mm square at Z top completed hold/resume and returned to that start. See the [acceptance record](docs/validation/issue-22.md) for controller evidence and operator observations.
@@ -90,6 +90,6 @@ Sender preflights the entire staged G-code program against the installed profile
 
 Copyright © 2026 Stephen S. Quinlan.
 
-SentinelSender is licensed under the [Apache License, Version 2.0](LICENSE).
+Sentinel Sender is licensed under the [Apache License, Version 2.0](LICENSE).
 
 The `policy/` directory includes material from [cpp-policy-compiler](https://github.com/qprime/cpp-policy-compiler) under its [Apache 2.0 license](https://github.com/qprime/cpp-policy-compiler/blob/50c974060401916ad8a3dacc658496fb2295f453/LICENSE).

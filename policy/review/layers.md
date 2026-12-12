@@ -1,6 +1,6 @@
 # SentinelSender layers
 
-The Raspberry Pi is the target for one machine service and a thin CLI. Use these layers to group the units in the [approved architecture](https://github.com/qprime/SentinelSender/blob/main/docs/contracts/architecture.md). Keep units as ordinary C++ types and functions within their owning layer. Use a small asynchronous byte-stream interface at the controller connection so USB and a future TCP implementation can share session logic.
+The Raspberry Pi is the target for one machine service and a thin CLI. Use these layers to group the units in the [approved architecture](https://github.com/qprime/sentinel-sender/blob/main/docs/contracts/architecture.md). Keep units as ordinary C++ types and functions within their owning layer. Use a small asynchronous byte-stream interface at the controller connection so USB and a future TCP implementation can share session logic.
 
 | Layer | Responsibilities | May depend on |
 | --- | --- | --- |

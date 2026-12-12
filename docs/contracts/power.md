@@ -71,7 +71,7 @@ and add the `power_hold` field. They preserve earlier valid checkpoints.
 Publication failures are reported in the service and do not release the
 motion gate.
 
-[#22](https://github.com/qprime/SentinelSender/issues/22) uses simulated NUT
+[#22](https://github.com/qprime/sentinel-sender/issues/22) uses simulated NUT
 and GRBL to validate the power-event workflow on the Pi. The deployment
 configuration leaves `[power]` unset. UPS hardware selection and commissioning,
 including telemetry and shutdown timing, are deferred.
