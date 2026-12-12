@@ -1,6 +1,6 @@
 # SentinelSender C++ migration
 
-The software stages of the [C++20 migration](https://github.com/qprime/SentinelSender/issues/14) are complete on `main`. [#22](https://github.com/qprime/SentinelSender/issues/22) tracks target-Pi validation and deployment.
+The software stages of the [C++20 migration](https://github.com/qprime/sentinel-sender/issues/14) are complete on `main`. [#22](https://github.com/qprime/sentinel-sender/issues/22) tracks target-Pi validation and deployment.
 
 ## Implementation status
 
@@ -13,7 +13,7 @@ See the [C++ architecture](contracts/architecture.md) for unit ownership, [build
 
 ## Policy compiler adoption
 
-[#23](https://github.com/qprime/SentinelSender/issues/23) established the managed
+[#23](https://github.com/qprime/sentinel-sender/issues/23) established the managed
 [cpp-policy-compiler workflow](https://github.com/qprime/cpp-policy-compiler/blob/50c974060401916ad8a3dacc658496fb2295f453/docs/adopting.md)
 before the C++ build scaffold was added. Sender uses the neutral adapter and C++20 / GCC /
 application profile. The source revision and corpus are pinned. `polc` runs in
@@ -48,17 +48,17 @@ The repository was cleaned before the C++ scaffold. The Python sender, its tests
 
 | Issue | Deliverable | Status |
 |---|---|---|
-| [#15](https://github.com/qprime/SentinelSender/issues/15) | Execution contracts, invariants, and approved C++ unit boundaries | Complete |
-| [#23](https://github.com/qprime/SentinelSender/issues/23) | Policy compiler adoption and generation/review artifacts | Complete |
-| [#16](https://github.com/qprime/SentinelSender/issues/16) | C++20 build, pinned dependencies, test harness, and CI | Complete |
-| [#17](https://github.com/qprime/SentinelSender/issues/17) | Single-owner GRBL session over USB serial | Complete |
-| [#18](https://github.com/qprime/SentinelSender/issues/18) | Jobs, configuration, modal state, and durable journals | Complete |
-| [#19](https://github.com/qprime/SentinelSender/issues/19) | Machine service, command catalog, CLI, and events | Complete |
-| [#20](https://github.com/qprime/SentinelSender/issues/20) | Pi-only UPS monitoring and power-event handling | Complete |
-| [#21](https://github.com/qprime/SentinelSender/issues/21) | Checkpoint recovery, rewind, and soft resume | Complete |
-| [#22](https://github.com/qprime/SentinelSender/issues/22) | Native Pi validation and C++ deployment | Validated; C++ installed |
+| [#15](https://github.com/qprime/sentinel-sender/issues/15) | Execution contracts, invariants, and approved C++ unit boundaries | Complete |
+| [#23](https://github.com/qprime/sentinel-sender/issues/23) | Policy compiler adoption and generation/review artifacts | Complete |
+| [#16](https://github.com/qprime/sentinel-sender/issues/16) | C++20 build, pinned dependencies, test harness, and CI | Complete |
+| [#17](https://github.com/qprime/sentinel-sender/issues/17) | Single-owner GRBL session over USB serial | Complete |
+| [#18](https://github.com/qprime/sentinel-sender/issues/18) | Jobs, configuration, modal state, and durable journals | Complete |
+| [#19](https://github.com/qprime/sentinel-sender/issues/19) | Machine service, command catalog, CLI, and events | Complete |
+| [#20](https://github.com/qprime/sentinel-sender/issues/20) | Pi-only UPS monitoring and power-event handling | Complete |
+| [#21](https://github.com/qprime/sentinel-sender/issues/21) | Checkpoint recovery, rewind, and soft resume | Complete |
+| [#22](https://github.com/qprime/sentinel-sender/issues/22) | Native Pi validation and C++ deployment | Validated; C++ installed |
 
-[#21](https://github.com/qprime/SentinelSender/issues/21) also completed [#8](https://github.com/qprime/SentinelSender/issues/8) file identity and [#9](https://github.com/qprime/SentinelSender/issues/9) soft resume. [#19](https://github.com/qprime/SentinelSender/issues/19) completed [#12](https://github.com/qprime/SentinelSender/issues/12) machine commands.
+[#21](https://github.com/qprime/sentinel-sender/issues/21) also completed [#8](https://github.com/qprime/sentinel-sender/issues/8) file identity and [#9](https://github.com/qprime/sentinel-sender/issues/9) soft resume. [#19](https://github.com/qprime/sentinel-sender/issues/19) completed [#12](https://github.com/qprime/sentinel-sender/issues/12) machine commands.
 
 ## Contracts and compatibility
 
@@ -68,7 +68,7 @@ The CNC Platform reader consumes `job.json` and numbered records. Sender preserv
 
 ## Reference baseline
 
-The [prototype audit](https://github.com/qprime/SentinelSender/tree/9d4268d6680985d7068b12c12bad395df8bca0a5) supplies historical evidence for the new contracts.
+The [prototype audit](https://github.com/qprime/sentinel-sender/tree/9d4268d6680985d7068b12c12bad395df8bca0a5) supplies historical evidence for the new contracts.
 
 The audit identified the following behavior for the C++ contracts and tests:
 

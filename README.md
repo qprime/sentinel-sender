@@ -1,6 +1,6 @@
-# SentinelSender
+# Sentinel Sender
 
-SentinelSender runs G-code on a CNC machine and gives other software a way to control and monitor it. Start a job from a terminal or a script, and a separate client can follow the same run, read controller state, and see alarms.
+Sentinel Sender runs G-code on a CNC machine and gives other software a way to control and monitor it. Start a job from a terminal or a script, and a separate client can follow the same run, read controller state, and see alarms.
 
 The service runs on a Raspberry Pi connected to the controller. It owns the controller connection and exposes a local JSON API. The included `sentinel-sender` CLI uses that API for everyday machine operations such as homing, jogging, setting work zero, and running jobs.
 
@@ -56,7 +56,7 @@ The [machine fixtures](fixtures/machines/) record reference connection and trave
 
 ## Genmitsu lab notes
 
-These observations are from supervised tests on the lab Genmitsu with the spindle removed. Use them as a baseline for the [Pi hardware acceptance tests](https://github.com/qprime/SentinelSender/issues/22).
+These observations are from supervised tests on the lab Genmitsu with the spindle removed. Use them as a baseline for the [Pi hardware acceptance tests](https://github.com/qprime/sentinel-sender/issues/22).
 
 - **Connection.** The Pi is `cncpi` on Tailscale. Use the USB serial path `/dev/serial/by-id/usb-1a86_USB_Serial-if00-port0` at **115200 baud, 8N1**. The CH340 adapter enumerated as `/dev/ttyUSB0`. The controller reported `Grbl 1.1f` and build `GD32 V2.1.20220827`. Status reports included four position values (X, Y, Z, A).
 - **Axis directions and home.** The operator confirmed **+X right**, **+Y toward the back**, and **−Z down** using 10 mm jogs at 120 mm/min. Home ends left/front/top after 2 mm pull-off; this OEM build reports machine `(0,0,0)` there. A later spindle-off 50 mm square at Z top completed hold/resume and returned to that start. See the [acceptance record](docs/validation/issue-22.md) for controller evidence and operator observations.

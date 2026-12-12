@@ -107,4 +107,4 @@ CTest covers the protocol and the session using a controllable byte stream, incl
 build/dev/tests/sentinel_controller_probe /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
 ```
 
-The probe opens the session, reports firmware and status, and closes. The supervised motion validation is tracked in [#22](https://github.com/qprime/SentinelSender/issues/22).
+The probe opens the session, reports firmware and status, and closes. The supervised motion validation is tracked in [#22](https://github.com/qprime/sentinel-sender/issues/22).

@@ -1,14 +1,14 @@
 # Issue 22: native Pi and Genmitsu acceptance
 
-Validation date: 2026-11-23. Parent: [#14](https://github.com/qprime/SentinelSender/issues/14). Acceptance scope: the C++ service/CLI, native ARM64 tests, simulated power events, supervised spindle-off motion, durable checkpoints, normal recovery, rewind, and soft resume. There was no cutting, pen marking, or spindle-rotation test; air paths exercised the program-motion stage.
+Validation date: 2026-11-23. Parent: [#14](https://github.com/qprime/sentinel-sender/issues/14). Acceptance scope: the C++ service/CLI, native ARM64 tests, simulated power events, supervised spindle-off motion, durable checkpoints, normal recovery, rewind, and soft resume. There was no cutting, pen marking, or spindle-rotation test; air paths exercised the program-motion stage.
 
 ## Platform and revisions
 
 - Pi: Debian 13 ARM64, GCC 14, CMake 3.31.6, Ninja 1.12.1.
 - Genmitsu 4040-PRO: `GD32 V2.1.20220827:`, options `VZL,35,254`; CH340 USB at 115200 baud, four-axis reports. The tested motion uses XYZ only.
 - Settings: metric reporting, homing enabled, hard limits enabled, soft limits disabled, `$23=3`, 2 mm pull-off, configured travel X/Y/Z = 400/400/80 mm.
-- [Annotated-settings fix](https://github.com/qprime/SentinelSender/commit/a478c97a201db2679aa93cd575662fe37e7226bd), [silent-homing fix](https://github.com/qprime/SentinelSender/commit/0df59d2c8109062a70118c7940cba4d19b5d9f04), [GD32 modal-report and fixture fix](https://github.com/qprime/SentinelSender/commit/b3177b656efa2cdb641822ca27afdbbf982830ae), and [intermittent-WCO fix](https://github.com/qprime/SentinelSender/commit/504612c7dbfbf6ed387e54dbeb9566dd0a23376f).
-- Final motion-tested C++ revision: `504612c7dbfbf6ed387e54dbeb9566dd0a23376f`. [Hosted verification](https://github.com/qprime/SentinelSender/actions/runs/45267661351).
+- [Annotated-settings fix](https://github.com/qprime/sentinel-sender/commit/a478c97a201db2679aa93cd575662fe37e7226bd), [silent-homing fix](https://github.com/qprime/sentinel-sender/commit/0df59d2c8109062a70118c7940cba4d19b5d9f04), [GD32 modal-report and fixture fix](https://github.com/qprime/sentinel-sender/commit/b3177b656efa2cdb641822ca27afdbbf982830ae), and [intermittent-WCO fix](https://github.com/qprime/sentinel-sender/commit/504612c7dbfbf6ed387e54dbeb9566dd0a23376f).
+- Final motion-tested C++ revision: `504612c7dbfbf6ed387e54dbeb9566dd0a23376f`. [Hosted verification](https://github.com/qprime/sentinel-sender/actions/runs/45267661351).
 
 ## Software evidence
 
