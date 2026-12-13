@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "project": "Sentinel Sender",
+  "runtime": "C++20 · native host simulation",
+  "checks": [
+    {
+      "id": "host-dev",
+      "profile": "cpp-cmake",
+      "kind": "tests",
+      "bundle": "host",
+      "area": "Build and tests"
+    },
+    {
+      "id": "host-sanitize",
+      "profile": "cpp-cmake",
+      "kind": "tests",
+      "bundle": "host",
+      "area": "Runtime checks"
+    },
+    {
+      "id": "host-policy",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "host",
+      "area": "Policy freshness"
+    },
+    {
+      "id": "host-format",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "host",
+      "area": "Formatting"
+    },
+    {
+      "id": "host-tidy",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "host",
+      "area": "Static analysis"
+    },
+    {
+      "id": "host-build",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "host",
+      "area": "Performance build"
+    },
+    {
+      "id": "host-job",
+      "profile": "cpp-cmake",
+      "kind": "measurement",
+      "bundle": "host",
+      "area": "Staged job"
+    },
+    {
+      "id": "host-dense",
+      "profile": "cpp-cmake",
+      "kind": "measurement",
+      "bundle": "host",
+      "area": "Dense input"
+    },
+    {
+      "id": "host-sparse",
+      "profile": "cpp-cmake",
+      "kind": "measurement",
+      "bundle": "host",
+      "area": "Comment-heavy input"
+    },
+    {
+      "id": "service-activity",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "service",
+      "area": "Service activity"
+    },
+    {
+      "id": "service-states",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "service",
+      "area": "State observations"
+    },
+    {
+      "id": "parser-cpu-dense",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "dense cpu"
+    },
+    {
+      "id": "parser-heap-dense",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "dense heap"
+    },
+    {
+      "id": "parser-cpu-sparse",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "sparse cpu"
+    },
+    {
+      "id": "parser-heap-sparse",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "sparse heap"
+    }
+  ]
+}

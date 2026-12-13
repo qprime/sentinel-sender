@@ -37,3 +37,12 @@ Use the [Pi deployment guide](docs/pi-deployment.md) and [acceptance record](doc
 - Work directly on `main`. Do not create branches, worktrees, or pull requests unless requested.
 - Treat a direct change request as authorization for that change. Seek approval for changes outside its scope.
 - Commit and push completed, verified changes to `main`.
+
+## Required verification
+
+Follow [project verification](tooling/README.md) on every development iteration,
+including a full verification request. Run all configured applicable checks before
+reporting completion. Preserve existing checks. Report missing evidence, errors and
+the exact iteration path. Verify fixes with a fresh run. A measurement alone does
+not justify optimization. Require a demonstrated need and repeatable improvement
+on representative inputs with correctness checks intact.

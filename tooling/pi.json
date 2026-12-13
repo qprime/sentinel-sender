@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "project": "Sentinel Sender",
+  "runtime": "Raspberry Pi 5 · Debian 13 ARM64 · isolated build",
+  "checks": [
+    {
+      "id": "pi-tests",
+      "profile": "cpp-cmake",
+      "kind": "tests",
+      "bundle": "pi",
+      "area": "Sender tests"
+    },
+    {
+      "id": "pi-power",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "pi",
+      "area": "Power history"
+    },
+    {
+      "id": "pi-build",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "pi",
+      "area": "Performance build"
+    },
+    {
+      "id": "pi-job",
+      "profile": "cpp-cmake",
+      "kind": "measurement",
+      "bundle": "pi",
+      "area": "Staged job"
+    },
+    {
+      "id": "pi-dense",
+      "profile": "cpp-cmake",
+      "kind": "measurement",
+      "bundle": "pi",
+      "area": "Dense input"
+    },
+    {
+      "id": "pi-sparse",
+      "profile": "cpp-cmake",
+      "kind": "measurement",
+      "bundle": "pi",
+      "area": "Comment-heavy input"
+    },
+    {
+      "id": "service-activity",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "service",
+      "area": "Service activity"
+    },
+    {
+      "id": "service-states",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "service",
+      "area": "State observations"
+    },
+    {
+      "id": "parser-cpu-dense",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "dense cpu"
+    },
+    {
+      "id": "parser-heap-dense",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "dense heap"
+    },
+    {
+      "id": "parser-cpu-sparse",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "sparse cpu"
+    },
+    {
+      "id": "parser-heap-sparse",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "parser",
+      "area": "sparse heap"
+    }
+  ]
+}
