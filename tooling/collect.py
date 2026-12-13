@@ -134,7 +134,9 @@ idle()
 if pi:
     target_review()
 else:
-    subprocess.run([sys.executable, example / "run.py", ".", "--output", run / "host"])
+    subprocess.run(
+        [sys.executable, example / "run.py", ".", "--output", run / "host"], check=False
+    )
     if (run / "host/report.json").exists():
         view(run / "host", "Host checks and workloads", "Normal operation")
 idle()
@@ -150,7 +152,8 @@ subprocess.run(
         os.environ["REVISION"],
         "--runtime",
         runtime,
-    ]
+    ],
+    check=False,
 )
 report = run / target / "report.json" if pi else run / "host/report.json"
 if report.exists() and any(
