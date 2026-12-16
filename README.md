@@ -1,5 +1,7 @@
 # Sentinel Sender
 
+[Compare streaming and interrupted CNC jobs](https://qprime.github.io/SentinelSender/) · [Engineering decisions and techniques](https://qprime.github.io/SentinelSender/#engineering)
+
 Sentinel Sender is a headless CNC service for a Raspberry Pi connected to a GRBL 1.1 controller over USB serial. Start a G-code job from a terminal or a script, and a separate client can follow the same run, read controller state, and see alarms.
 
 The service owns the controller connection and exposes a local JSON API. The included `sentinel-sender` CLI uses that API for everyday machine operations such as homing, jogging, setting work zero, and running jobs.
