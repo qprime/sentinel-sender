@@ -450,6 +450,28 @@ TEST_CASE("Hold and stop distinguish deceleration from a retained held queue") {
     CHECK(stop.terminal);
 }
 
+TEST_CASE("Power loss freezes the transmitted prefix even if an acknowledgment arrives late") {
+    JobHarness rig;
+    rig.start();
+    rig.line(1, LineResult::queued);
+    rig.line(1, LineResult::transmitted);
+    rig.job.interrupt_power(rig.now);
+    rig.line(1, LineResult::acknowledged);
+    rig.response(ControllerState::idle);
+    const auto& record = std::get<core::JobRecord>(rig.actions.back());
+    CHECK(record.terminal);
+    CHECK_FALSE(record.resume_eligible);
+    CHECK(record.snapshot.progress.transmitted == 1);
+    CHECK(record.snapshot.progress.accepted == 0);
+    CHECK(record.snapshot.progress.completed == 0);
+    CHECK(record.snapshot.power_hold == core::PowerHold::idle_reported);
+    rig.job.on_saved(std::nullopt, rig.now);
+    CHECK(rig.job.snapshot().state == JobState::interrupted);
+    CHECK(std::ranges::count_if(rig.actions, [](const auto& action) {
+              return std::holds_alternative<SendJobLine>(action);
+          }) == 1);
+}
+
 TEST_CASE("UPS interruption remains terminal when USB GRBL reports Idle") {
     JobHarness rig;
     rig.start();

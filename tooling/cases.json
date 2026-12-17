@@ -101,6 +101,7 @@
     "Pi-only power policy gates on battery and preserves evidence through a monitor outage",
     "Pinned build dependencies handle a recorded controller reply",
     "Power events remain readable after a failed atomic publication",
+    "Power loss freezes the transmitted prefix even if an acknowledgment arrives late",
     "Program end waits for buffered motion to reach correlated Idle",
     "Restart scanning finds a record synced before a failed metadata update",
     "TOML settings and profiles validate machine references",
