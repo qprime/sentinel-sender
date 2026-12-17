@@ -53,7 +53,7 @@ Use `-DFETCHCONTENT_FULLY_DISCONNECTED=OFF` after changing dependency pins, or c
 
 ## Test layout
 
-Follow the [test review workflow](workflows/testing.md) for the assertion inventory, replacement decisions and verification evidence. The Linux plans include injected file and directory sync errors. macOS development builds omit that linker-specific injection.
+Follow the [test review workflow](workflows/testing.md) for the assertion inventory, replacement decisions and verification evidence. The reviewed Linux selection includes injected file and directory sync errors. macOS development builds omit that linker-specific injection. Use the macOS presets for local feedback and the complete Linux selection for acceptance.
 
 Place a Catch2 unit test beside the implementation it exercises as `<unit>_test.cpp`. Exercise calculations, input boundaries, and state transitions directly. Compare calculations against independently derived values. Use recorded controller replies and injected failures where needed to verify ordering and persistence. Integration tests live under `tests/` and use CTest discovery. Store recorded controller replies under `tests/fixtures/controller/` and use `TemporaryDirectory` for isolated filesystem tests.
 
