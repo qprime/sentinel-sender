@@ -923,10 +923,24 @@ TEST_CASE("Command discovery works and a second service cannot replace the activ
 
 void hold_and_resume(io::LocalClient& observer) {
     const auto hold = wait_operation(observer, request(observer, "hold", Json::object(), "hold"));
-    CHECK(hold.at("outcome") == "completed");
-    const auto resume =
-        wait_operation(observer, request(observer, "resume", Json::object(), "resume"));
-    CHECK(resume.at("outcome") == "completed");
+    REQUIRE(hold.at("outcome") == "completed");
+    const auto& paused = hold.at("state_after");
+    REQUIRE(paused.at("job").at("state") == "paused");
+    const auto sequence = paused.at("controller").at("sequence").get<std::uint64_t>();
+    // The hold result can outlive its observation while the journal is being saved.
+    eventually([&observer, sequence] {
+        const auto status = request(observer, "status").at("state").at("controller");
+        return status.at("sequence").get<std::uint64_t>() > sequence &&
+               status.at("state") == "Hold:0" && status.at("fresh").get<bool>();
+    });
+    const Json message{{"schema_version", core::kCommandSchema},
+                       {"command", "resume"},
+                       {"arguments", Json::object()},
+                       {"request_id", "resume"},
+                       {"service_id", hold.at("service_id")}};
+    const auto resume = wait_operation(observer, send_message(observer, message));
+    CAPTURE(resume.at("reason"));
+    REQUIRE(resume.at("outcome") == "completed");
 }
 
 void home(io::LocalClient& observer) {
@@ -1461,14 +1475,33 @@ TEST_CASE("Abort settles an alarmed settings read even without a reset reply", "
                            "operator requested controller reset during settings read");
 }
 
+std::vector<Json> recorded_events(io::LocalClient& observer) {
+    auto page = request(observer, "events");
+    const auto through = page.at("current_sequence").get<std::uint64_t>();
+    constexpr std::size_t kHistoryLimit = 128;
+    constexpr std::size_t kPageLimit = 16;
+    REQUIRE(through <= kHistoryLimit);
+    std::vector<Json> events;
+    while (events.size() < through) {
+        REQUIRE_FALSE(page.at("gap").get<bool>());
+        const auto& entries = page.at("events");
+        REQUIRE_FALSE(entries.empty());
+        REQUIRE(entries.size() <= kPageLimit);
+        for (const auto& event : entries) {
+            REQUIRE(event.at("sequence") == events.size() + 1);
+            events.push_back(event);
+        }
+        REQUIRE(page.at("next_after") == events.size());
+        if (events.size() < through) {
+            page = request(observer, "events", {{"after", events.size()}});
+        }
+    }
+    return events;
+}
+
 void check_operation_events(io::LocalClient& observer, const Json& accepted) {
-    const auto page = request(observer, "events");
-    REQUIRE_FALSE(page.at("gap").get<bool>());
     std::vector<std::string> outcomes;
-    std::uint64_t sequence = 0;
-    for (const auto& event : page.at("events")) {
-        ++sequence;
-        CHECK(event.at("sequence") == sequence);
+    for (const auto& event : recorded_events(observer)) {
         const auto& payload = event.at("payload");
         if (event.at("type") == "operation" &&
             payload.at("operation_id") == accepted.at("operation_id")) {
@@ -1477,7 +1510,6 @@ void check_operation_events(io::LocalClient& observer, const Json& accepted) {
     }
     const std::vector<std::string> expected{"accepted", "completed"};
     CHECK(outcomes == expected);
-    CHECK(page.at("next_after") == sequence);
 }
 
 void check_completed_history(const Fixture& rig, const Json& terminal) {
@@ -2320,7 +2352,7 @@ TEST_CASE("An unreadable power history stays visible without preventing the safe
     CHECK(rig.controller->holds() >= 1);
     CHECK(rig.controller->program_lines() == 1);
     CHECK(read_file(history) == "{");
-    const auto events = request(*observer, "events").at("events");
+    const auto events = recorded_events(*observer);
     CHECK(std::ranges::any_of(
         events, [](const Json& event) { return event.at("type") == "power_journal_error"; }));
 }
