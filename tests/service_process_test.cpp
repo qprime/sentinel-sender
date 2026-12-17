@@ -1475,23 +1475,27 @@ TEST_CASE("Abort settles an alarmed settings read even without a reset reply", "
                            "operator requested controller reset during settings read");
 }
 
+void append_event_page(const Json& page, std::vector<Json>& events) {
+    constexpr std::size_t kPageLimit = 16;
+    REQUIRE_FALSE(page.at("gap").get<bool>());
+    const auto& entries = page.at("events");
+    REQUIRE_FALSE(entries.empty());
+    REQUIRE(entries.size() <= kPageLimit);
+    for (const auto& event : entries) {
+        REQUIRE(event.at("sequence") == events.size() + 1);
+        events.push_back(event);
+    }
+    REQUIRE(page.at("next_after") == events.size());
+}
+
 std::vector<Json> recorded_events(io::LocalClient& observer) {
     auto page = request(observer, "events");
     const auto through = page.at("current_sequence").get<std::uint64_t>();
     constexpr std::size_t kHistoryLimit = 128;
-    constexpr std::size_t kPageLimit = 16;
     REQUIRE(through <= kHistoryLimit);
     std::vector<Json> events;
     while (events.size() < through) {
-        REQUIRE_FALSE(page.at("gap").get<bool>());
-        const auto& entries = page.at("events");
-        REQUIRE_FALSE(entries.empty());
-        REQUIRE(entries.size() <= kPageLimit);
-        for (const auto& event : entries) {
-            REQUIRE(event.at("sequence") == events.size() + 1);
-            events.push_back(event);
-        }
-        REQUIRE(page.at("next_after") == events.size());
+        append_event_page(page, events);
         if (events.size() < through) {
             page = request(observer, "events", {{"after", events.size()}});
         }
