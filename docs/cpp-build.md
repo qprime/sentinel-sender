@@ -53,6 +53,8 @@ Use `-DFETCHCONTENT_FULLY_DISCONNECTED=OFF` after changing dependency pins, or c
 
 ## Test layout
 
+Follow the [test review workflow](workflows/testing.md) for the assertion inventory, replacement decisions and verification evidence. The Linux plans include injected file and directory sync errors. macOS development builds omit that linker-specific injection.
+
 Place a Catch2 unit test beside the implementation it exercises as `<unit>_test.cpp`. Exercise calculations, input boundaries, and state transitions directly. Compare calculations against independently derived values. Use recorded controller replies and injected failures where needed to verify ordering and persistence. Integration tests live under `tests/` and use CTest discovery. Store recorded controller replies under `tests/fixtures/controller/` and use `TemporaryDirectory` for isolated filesystem tests.
 
 The suite covers GRBL framing and flow control, job state and journal faults, the service and CLI, NUT interruptions, and checkpoint recovery. Process tests use local Unix sockets and a pseudo-terminal that simulates GRBL. Power tests use a local NUT simulator. CTest requires permission to open those local endpoints and runs without a connected CNC. The separate [controller probe](contracts/controller.md#verification) opens a real serial device only when invoked explicitly.

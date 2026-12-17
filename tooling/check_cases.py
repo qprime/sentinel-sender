@@ -9,19 +9,17 @@ import sys
 import xml.etree.ElementTree as ET
 
 MANIFEST = Path(__file__).with_name("cases.json")
+CONFIGURATIONS = {
+    "dev": "Debug OFF",
+    "sanitize": "Debug ON",
+    "tooling-performance": "RelWithDebInfo OFF",
+}
 CLI = {"cli_help": "--help", "cli_version": "--version"}
 
 
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-CONFIGURATIONS = {
-    "dev": "Debug OFF",
-    "sanitize": "Debug ON",
-    "tooling-performance": "RelWithDebInfo OFF",
-}
 
 
 def check_binary(program, revision, config):
@@ -46,6 +44,12 @@ def check_results(expected, discovered, report):
     if remaining:
         raise ValueError(f"Missing registrations {sorted(remaining)}")
     pending = {test["name"] for test in discovered}
+    suite = report.getroot()
+    if suite.tag != "testsuite" or suite.get("tests") != str(len(pending)):
+        raise ValueError("Unexpected JUnit suite or test count")
+    for attr in ("failures", "disabled", "skipped", "errors"):
+        if suite.get(attr, "0" if attr == "errors" else None) != "0":
+            raise ValueError(f"Unexpected suite count for {attr}")
     assertions = {}
     for case in report.findall(".//testcase"):
         name = case.get("name")
@@ -55,14 +59,18 @@ def check_results(expected, discovered, report):
         if any(case.find(tag) is not None for tag in ("skipped", "failure", "error")):
             raise ValueError(f"Non-passing test {name}")
         if name not in CLI:
-            summary = re.search(
+            output = case.findtext("system-out") or ""
+            filters = re.findall(r'^Filters: "(.*)"$', output, re.MULTILINE)
+            if filters != [name.replace(",", r"\,")]:
+                raise ValueError(f"Catch2 did not run the expected filter for {name}")
+            summary = re.findall(
                 r"^All tests passed \(([1-9]\d*) assertions? in 1 test case\)$",
-                case.findtext("system-out") or "",
+                output,
                 re.MULTILINE,
             )
-            if not summary:
+            if len(summary) != 1:
                 raise ValueError(f"No single passing Catch2 case with assertions for {name}")
-            assertions[name] = int(summary[1])
+            assertions[name] = int(summary[0])
     if pending:
         raise ValueError(f"Missing results {sorted(pending)}")
     return assertions

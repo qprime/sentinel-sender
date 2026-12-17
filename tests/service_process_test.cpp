@@ -1440,14 +1440,14 @@ TEST_CASE("Abort settles an alarmed settings read even without a reset reply", "
                            "operator requested controller reset during settings read");
 }
 
-void check_completed_history(const Fixture& rig, io::LocalClient& observer, const Json& accepted,
-                             const Json& terminal) {
+void check_operation_events(io::LocalClient& observer, const Json& accepted) {
     const auto page = request(observer, "events");
     REQUIRE_FALSE(page.at("gap").get<bool>());
     std::vector<std::string> outcomes;
     std::uint64_t sequence = 0;
     for (const auto& event : page.at("events")) {
-        CHECK(event.at("sequence") == ++sequence);
+        ++sequence;
+        CHECK(event.at("sequence") == sequence);
         const auto& payload = event.at("payload");
         if (event.at("type") == "operation" &&
             payload.at("operation_id") == accepted.at("operation_id")) {
@@ -1457,7 +1457,10 @@ void check_completed_history(const Fixture& rig, io::LocalClient& observer, cons
     const std::vector<std::string> expected{"accepted", "completed"};
     CHECK(outcomes == expected);
     CHECK(page.at("next_after") == sequence);
-    const auto run = accepted.at("run_id").get<std::string>();
+}
+
+void check_completed_history(const Fixture& rig, const Json& terminal) {
+    const auto run = terminal.at("run_id").get<std::string>();
     const auto directory = rig.root / "jobs" / run;
     const auto metadata = Json::parse(read_file(directory / "job.json"));
     CHECK(metadata.at("status") == terminal.at("outcome"));
@@ -1511,7 +1514,9 @@ TEST_CASE("Two CLI clients share one service, deduplicate a run and observe dura
     rig.controller->release_job();
     const auto terminal = wait_operation(*observer, result);
     check_single_program_completed(rig, terminal);
-    check_completed_history(rig, *observer, result, terminal);
+    check_operation_events(*observer, result);
+    CHECK(terminal.at("run_id") == result.at("run_id"));
+    check_completed_history(rig, terminal);
 }
 
 void home_and_zero(const Fixture& rig, io::LocalClient& observer) {
@@ -1834,6 +1839,21 @@ TEST_CASE("Hold and abort during managed entry gate every remaining move", "[man
           std::vector<std::string>{"$J=G21G90G53Z-5.000000F300.000000"});
 }
 
+void check_retract_abort(const Fixture& rig, io::LocalClient& client, const Json& run) {
+    const auto before = managed_motion_trace(*rig.controller);
+    REQUIRE_FALSE(before.empty());
+    CHECK(before.back() == "$J=G21G90G53Z-5.000000F300.000000");
+    CHECK(std::ranges::count(before, "M2") == 1);
+    CHECK(std::ranges::count(before, "M5") == 1);
+    check_marker_abort(client, run);
+    const auto after = managed_motion_trace(*rig.controller);
+    CHECK(after == before);
+    CHECK(std::ranges::find(after, "$J=G21G90G53X4.000000Y6.000000F300.000000") == after.end());
+    const auto metadata = Json::parse(
+        read_file(rig.root / "jobs" / run.at("run_id").get<std::string>() / "job.json"));
+    CHECK(metadata.at("status") == "aborted");
+}
+
 TEST_CASE("An abort during the managed retract prevents the return traverse", "[managed-run]") {
     Fixture rig{kManagedFixture};
     auto client = rig.client();
@@ -1852,18 +1872,7 @@ TEST_CASE("An abort during the managed retract prevents the return traverse", "[
     REQUIRE(
         request(*client, "operation", {{"operation_id", run.at("operation_id")}}).at("outcome") ==
         "accepted");
-    const auto before = managed_motion_trace(*rig.controller);
-    REQUIRE_FALSE(before.empty());
-    CHECK(before.back() == "$J=G21G90G53Z-5.000000F300.000000");
-    CHECK(std::ranges::count(before, "M2") == 1);
-    CHECK(std::ranges::count(before, "M5") == 1);
-    check_marker_abort(*client, run);
-    const auto after = managed_motion_trace(*rig.controller);
-    CHECK(after == before);
-    CHECK(std::ranges::find(after, "$J=G21G90G53X4.000000Y6.000000F300.000000") == after.end());
-    const auto metadata = Json::parse(
-        read_file(rig.root / "jobs" / run.at("run_id").get<std::string>() / "job.json"));
-    CHECK(metadata.at("status") == "aborted");
+    check_retract_abort(rig, *client, run);
 }
 
 TEST_CASE("A drained carve stops its spindle when the final position is unavailable",

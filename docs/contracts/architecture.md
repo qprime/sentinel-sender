@@ -17,6 +17,7 @@ flowchart LR
 
 | Behavior | Start here |
 | --- | --- |
+| Test ownership, review and retirement | [Observation owners](../workflows/testing.md#observation-owners) |
 | CLI arguments, display, request fields or event format | [Clients and command interface](#clients-and-command-interface) |
 | Homing, jogging, work zero, Z probe, controller settings or motion admission | [Machine service](#machine-service) |
 | TOML settings, machine profiles or travel bounds | [Machine configuration](#machine-configuration) |

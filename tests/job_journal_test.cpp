@@ -464,6 +464,15 @@ TEST_CASE("Hold and stop distinguish deceleration from a retained held queue") {
     CHECK(stop.terminal);
 }
 
+void check_frozen_prefix(const core::JobRecord& record) {
+    CHECK(record.terminal);
+    CHECK_FALSE(record.resume_eligible);
+    CHECK(record.snapshot.progress.transmitted == 1);
+    CHECK(record.snapshot.progress.accepted == 0);
+    CHECK(record.snapshot.progress.completed == 0);
+    CHECK(record.snapshot.power_hold == core::PowerHold::idle_reported);
+}
+
 TEST_CASE("Power loss freezes the transmitted prefix even if an acknowledgment arrives late") {
     JobHarness rig;
     rig.start();
@@ -473,13 +482,7 @@ TEST_CASE("Power loss freezes the transmitted prefix even if an acknowledgment a
     rig.job.interrupt_power(rig.now);
     rig.line(1, LineResult::acknowledged);
     rig.response(ControllerState::idle);
-    const auto& record = std::get<core::JobRecord>(rig.actions.back());
-    CHECK(record.terminal);
-    CHECK_FALSE(record.resume_eligible);
-    CHECK(record.snapshot.progress.transmitted == 1);
-    CHECK(record.snapshot.progress.accepted == 0);
-    CHECK(record.snapshot.progress.completed == 0);
-    CHECK(record.snapshot.power_hold == core::PowerHold::idle_reported);
+    check_frozen_prefix(std::get<core::JobRecord>(rig.actions.back()));
     rig.job.on_saved(std::nullopt, rig.now);
     CHECK(rig.job.snapshot().state == JobState::interrupted);
     for (auto index = first_blocked_action; index < rig.actions.size(); ++index) {
