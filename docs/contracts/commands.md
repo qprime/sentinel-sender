@@ -78,6 +78,18 @@ For a state-changing command, checkpoint inspection, or controller settings
 read, include a distinct `request_id` and the `service_id` learned from status
 or discovery.
 
+Use numeric version 1 and the exact command spelling. Omitted `arguments`
+means an empty object. Supply only arguments listed for that command.
+The version 1 decoder currently ignores extra envelope fields and ignores
+both request identities for `discover`, `status`, `operation` and `events`.
+It accepts identifiers of 1 through 128 ASCII letters, digits, underscores
+or hyphens. These observations describe parser compatibility only.
+
+Encode counts and setting IDs as unsigned JSON integers. The current
+targets decode setting IDs up to 4294967295. Setting values can be finite
+signed or fractional numbers. The service checks the approved setting and
+value separately before writing anything.
+
 ```json
 {"schema_version":1,"service_id":"927184ea-ff10-aae1-3371","request_id":"panel-1","command":"run","arguments":{"file":"/var/lib/sentinel/jobs/panel.nc"}}
 ```

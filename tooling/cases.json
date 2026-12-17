@@ -65,10 +65,14 @@
     "A rejected recovery handoff sends no program lines and closes the run",
     "A successful recovery handoff presents the run and result ownership before sending",
     "A terminal journal publication failure preserves the checkpoint and permits another run",
+    "Both request identifiers accept the last legal byte and reject invalid characters",
+    "Every command preserves its payload and uses only the required request identities",
     "GD32 mode reports permit checkpoints only after verified home and work zero",
+    "Invalid envelopes and malformed command fields are rejected before admission",
     "Recovery does not accept a modal readback for a different line or epoch",
     "Recovery step requires matched modes and fresh status requested after acknowledgment",
-    "Settings reload after a reconnect during job cleanup and allow homing in the new epoch"
+    "Settings reload after a reconnect during job cleanup and allow homing in the new epoch",
+    "Version one decoding distinguishes optional fields and unsigned setting numbers"
   ],
   "tests/sentinel_integration_tests": [
     "A failing checkpoint write cannot suppress the power hold or terminal attempt",
