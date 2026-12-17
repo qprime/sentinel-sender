@@ -636,6 +636,33 @@ TEST_CASE("TOML settings and profiles validate machine references") {
     CHECK_FALSE(altmill.envelope.has_value());
 }
 
+TEST_CASE("Only explicit verified ordered finite profile bounds can supply a signed envelope") {
+    TemporaryDirectory directory;
+    const auto config = directory.path() / "machine.toml";
+    const std::string header = "[machine]\nid='bench'\nname='Bench'\ncontroller='grbl'\n";
+    const std::string bounds =
+        header + "[envelope]\nx_min=-23\nx_max=4\ny_min=-3\ny_max=8\nz_min=-9\n";
+    write(config, bounds + "z_max=0\nverified=true\n");
+    const auto profile = std::get<core::MachineProfile>(io::load_machine_profile(config));
+    REQUIRE(profile.envelope_verified);
+    REQUIRE(profile.envelope);
+    CHECK(profile.envelope->minimum.x_mm == -23);
+    CHECK(profile.envelope->maximum.y_mm == 8);
+    CHECK(profile.envelope->minimum.z_mm == -9);
+    write(config, bounds + "z_max=0\n");
+    CHECK_FALSE(std::get<core::MachineProfile>(io::load_machine_profile(config)).envelope_verified);
+    for (const auto* suffix :
+         {"", "z_max=-9", "z_max=-10", "z_max=nan", "z_max=inf", "z_max=0\nverified='yes'"}) {
+        CAPTURE(suffix);
+        write(config, bounds + suffix);
+        CHECK(std::holds_alternative<core::Failure>(io::load_machine_profile(config)));
+    }
+    for (const auto* suffix : {"port='relative'", "baud=0"}) {
+        write(config, header + suffix);
+        CHECK(std::holds_alternative<core::Failure>(io::load_machine_profile(config)));
+    }
+}
+
 void append_on_worker(boost::asio::io_context& loop, io::JournalWorker& worker,
                       core::JobRecord record) {
     bool saved = false;

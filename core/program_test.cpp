@@ -21,6 +21,28 @@ TEST_CASE("G-code preparation preserves physical line numbers and wire text") {
     CHECK(std::holds_alternative<Failure>(parse_program("G1X123", 4)));
 }
 
+TEST_CASE("Signed machine and work frames agree in both directions only with verified evidence") {
+    constexpr Coordinates machine{-19, 8, -3, {}};
+    constexpr Coordinates offset{-23, 15, -9, {}};
+    constexpr Coordinates work{4, -7, 6, {}};
+    const auto forward = resolve_frames({machine, {}, offset, false}, true);
+    REQUIRE(forward.verified);
+    REQUIRE(forward.work);
+    CHECK(forward.work->x_mm == work.x_mm);
+    CHECK(forward.work->y_mm == work.y_mm);
+    CHECK(forward.work->z_mm == work.z_mm);
+    const auto reverse = resolve_frames({{}, work, offset, false}, true);
+    REQUIRE(reverse.verified);
+    REQUIRE(reverse.machine);
+    CHECK(reverse.machine->x_mm == machine.x_mm);
+    CHECK(reverse.machine->y_mm == machine.y_mm);
+    CHECK(reverse.machine->z_mm == machine.z_mm);
+    const Coordinates changed{-23, 15, -8, {}};
+    CHECK_FALSE(resolve_frames({machine, work, changed, true}, true).verified);
+    CHECK_FALSE(resolve_frames({machine, work, offset, true}, false).verified);
+    CHECK_FALSE(resolve_frames({machine, work, {}, true}, true).verified);
+}
+
 TEST_CASE("Linear coordinates and feeds are normalized while rotary values are preserved") {
     constexpr auto kInchesInMillimeters = 25.4;
     constexpr auto kWorkAngle = 60.0;
