@@ -42,8 +42,9 @@ Use [the test review workflow](../docs/workflows/testing.md) before changing
 [the active inventory](cases.json). The selection bundle matches each CTest
 registration to a command and the individual results in that iteration's JUnit
 file. Each Catch2 invocation must report a single passing test with assertions.
-The help and version checks use CLI exit status. A fresh link records the
-executable digest. The audit checks the service, CLI and test executables
+The help and version checks use CLI exit status. Each preset configure captures HEAD. A fresh link records the
+executable digest, revision, build type and sanitizer setting. Reconfigure
+after changing revisions. A report predating a binary is rejected. The audit checks the service, CLI and test executables
 against their recorded digests and records the observed hashes. A missing
 stamp requires rebuilding the corresponding executable. These checks detect
 accidental substitutions and omissions. They assume a trusted build directory.

@@ -18,6 +18,8 @@ function(sentinel_configure_target target)
     if(BUILD_TESTING AND kind STREQUAL "EXECUTABLE")
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:${target}>"
+                    "-DREVISION=${SENTINEL_REVISION}" "-DCONFIG=${CMAKE_BUILD_TYPE}"
+                    "-DSANITIZERS=${SENTINEL_SANITIZERS}"
                     -P "${PROJECT_SOURCE_DIR}/cmake/StampExecutable.cmake"
             VERBATIM)
     endif()
@@ -34,6 +36,11 @@ function(sentinel_configure_target target)
 endfunction()
 
 include(CTest)
+if(BUILD_TESTING)
+    # A preset configure on a different commit changes Ninja's link command.
+    execute_process(COMMAND git rev-parse HEAD WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        OUTPUT_VARIABLE SENTINEL_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
 include(cmake/Dependencies.cmake)
 
 add_subdirectory(core)
