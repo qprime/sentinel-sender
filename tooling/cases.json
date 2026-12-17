@@ -13,6 +13,7 @@
     "Generated paths reject step rounding through the installed limit",
     "Linear coordinates and feeds are normalized while rotary values are preserved",
     "Managed preflight rejects an unreachable work-zero return before execution",
+    "Program limits apply to sendable bytes after stripping comments",
     "Signed machine and work frames agree in both directions only with verified evidence",
     "Soft recovery counts the length of an inch arc and retains the whole arc block",
     "Soft recovery measures incremental inch lines and metric arcs",

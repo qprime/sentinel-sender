@@ -18,7 +18,19 @@ TEST_CASE("G-code preparation preserves physical line numbers and wire text") {
     CHECK(program.lines.at(1).text == "G1X3");
     CHECK(std::holds_alternative<Failure>(parse_program("G1 X1?\n", kLineLimit)));
     CHECK(std::holds_alternative<Failure>(parse_program("G1 (unterminated\n", kLineLimit)));
-    CHECK(std::holds_alternative<Failure>(parse_program("G1X123", 4)));
+}
+
+TEST_CASE("Program limits apply to sendable bytes after stripping comments") {
+    constexpr std::size_t limit = 4;
+    CHECK(std::holds_alternative<Failure>(parse_program("", limit)));
+    CHECK(std::holds_alternative<Failure>(parse_program("\n; blank\n(skip)\n", limit)));
+    const auto parsed = parse_program(";skip\n\n g1 (cut) x1 ; end", limit);
+    const auto& lines = std::get<Program>(parsed).lines;
+    REQUIRE(lines.size() == 1);
+    CHECK(lines.front().source_line == 3);
+    CHECK(lines.front().text == "G1X1");
+    const auto rejected = parse_program(";skip\n\n g1 (cut) x12 ; end", limit);
+    CHECK(std::get<Failure>(rejected).detail.starts_with("source line 3 "));
 }
 
 TEST_CASE("Signed machine and work frames agree in both directions only with verified evidence") {

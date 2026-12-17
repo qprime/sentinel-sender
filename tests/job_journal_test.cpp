@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -513,7 +514,14 @@ TEST_CASE("Journal stages the original file and scans backward through durable c
     const auto prepared =
         std::get<core::PreparedJob>(journal.prepare("run1", fixture.source, kLineLimit));
     const auto metadata_path = prepared.staged.parent_path() / "job.json";
+    write(fixture.source, "G0X999");
+    CHECK(prepared.file_hash ==
+          "sha256:63ebfe67e05ca58f860578cc184f60919840a9f77445595fe282e356159264f6");
+    std::ifstream staged(prepared.staged, std::ios::binary);
+    const std::string actual{std::istreambuf_iterator<char>(staged), {}};
+    CHECK(actual == kInput);
     CHECK(prepared.program.lines.at(1).source_line == 4);
+    CHECK(prepared.program.lines.at(1).text == "G1X2");
     CHECK(read(metadata_path).at("file_hash") == prepared.file_hash);
     CHECK(read(metadata_path).at("total_lines") == 3);
     CHECK(
