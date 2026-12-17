@@ -68,7 +68,7 @@ The service operates GRBL 1.1 over USB serial. Capability discovery also reports
 
 Send one UTF-8 JSON object per line on the local socket. A client may send
 more requests on the same connection. Requests are limited to 16 KiB and
-responses to 256 KiB.
+responses to 256 KiB, including the newline in both limits.
 
 ```json
 {"schema_version":1,"command":"status","arguments":{}}

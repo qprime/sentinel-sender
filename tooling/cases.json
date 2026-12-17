@@ -89,6 +89,7 @@
     "Incomplete journal publication preserves the last durable recovery boundary",
     "Journal stages the original file and scans backward through durable checkpoints",
     "Journal worker bounds outstanding work and publishes a completed job",
+    "Local exchanges count the delimiter in both request and response limits",
     "Low battery, runtime, and forced shutdown are critical power readings",
     "NUT replies require the configured UPS identity and a complete known status",
     "NUT reports input supply independently of optional battery telemetry",
@@ -102,6 +103,7 @@
     "Restart scanning finds a record synced before a failed metadata update",
     "TOML settings and profiles validate machine references",
     "The power interruption journal preserves the previous eligible checkpoint",
+    "The socket server dispatches complete lines in order and drops an oversized frame",
     "UPS interruption distinguishes a confirmed hold, missing controller, and deadline",
     "UPS interruption remains terminal when USB GRBL reports Idle",
     "Unknown positions record progress and leave a checkpoint ineligible"
