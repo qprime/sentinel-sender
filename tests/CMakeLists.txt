@@ -4,6 +4,8 @@ target_compile_definitions(sentinel_integration_tests PRIVATE
 target_link_libraries(sentinel_integration_tests PRIVATE
     sentinel_io Boost::asio Catch2::Catch2WithMain MbedTLS::mbedcrypto nlohmann_json::nlohmann_json
     tomlplusplus::tomlplusplus)
+# Only the integration executable intercepts fsync. Production keeps the system implementation.
+target_link_options(sentinel_integration_tests PRIVATE "LINKER:--wrap=fsync")
 sentinel_configure_target(sentinel_integration_tests)
 catch_discover_tests(sentinel_integration_tests)
 

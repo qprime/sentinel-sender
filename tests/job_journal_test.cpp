@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -18,6 +19,24 @@
 #include "sentinel/io/journal.hpp"
 #include "sentinel/machine/job.hpp"
 #include "temporary_directory.hpp"
+
+namespace {
+// The journal also runs on background workers. Only inject on the calling test thread.
+unsigned& sync_countdown() {
+    static thread_local unsigned remaining = 0;
+    return remaining;
+}
+}  // namespace
+
+extern "C" int __real_fsync(int descriptor);
+extern "C" int __wrap_fsync(int descriptor) {
+    auto& remaining = sync_countdown();
+    if (remaining != 0 && --remaining == 0) {
+        errno = EIO;
+        return -1;
+    }
+    return __real_fsync(descriptor);
+}
 
 namespace sentinel::tests {
 namespace {
@@ -572,6 +591,47 @@ TEST_CASE("Incomplete journal publication preserves the last durable recovery bo
     REQUIRE(failed.has_value());
     CHECK(failed.value_or(core::Failure{}).error == std::errc::no_space_on_device);
     CHECK(read(metadata_path) == before);
+}
+
+TEST_CASE("Failed checkpoint syncs leave only complete records visible to a fresh reader") {
+    JournalFixture fixture;
+    io::Journal journal(fixture.settings);
+    const auto prepared =
+        std::get<core::PreparedJob>(journal.prepare("sync", fixture.source, kLineLimit));
+    const auto directory = prepared.staged.parent_path();
+    REQUIRE_FALSE(journal.append(checkpoint(1, 2)));
+    const auto metadata = read(directory / "job.json");
+    unsigned call = 1;
+    SECTION("temporary file before rename") { call = 1; }
+    SECTION("directory after rename") { call = 2; }
+    sync_countdown() = call;
+    const auto failed = journal.append(checkpoint(2, 4));
+    const auto remaining = std::exchange(sync_countdown(), 0U);
+    REQUIRE(remaining == 0);
+    REQUIRE(failed);
+    CHECK(failed->error == std::errc::io_error);
+    CHECK(failed->detail == (call == 1 ? "sync journal temporary file" : "sync journal directory"));
+    CHECK(read(directory / "job.json") == metadata);
+    for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+        CHECK_FALSE(entry.path().filename().string().starts_with(".sender-write-"));
+    }
+    const auto saved =
+        std::get<io::JournalInspection>(io::Journal(fixture.settings).inspect("sync"));
+    // After rename the complete new file is visible. Durability after a power cut is unknown.
+    REQUIRE(saved.checkpoints.size() == call);
+    CHECK(saved.checkpoints.front().record.snapshot.progress.source_line == (call == 1 ? 2 : 4));
+    CHECK(saved.checkpoints.back().record.snapshot.progress.source_line == 2);
+}
+
+TEST_CASE("A failed rename removes the temporary file and preserves the destination") {
+    TemporaryDirectory directory;
+    const auto occupied = directory.path() / "existing";
+    REQUIRE(std::filesystem::create_directory(occupied));
+    const auto failed = io::publish_file(occupied, "record");
+    REQUIRE(failed);
+    CHECK(failed->detail == "publish journal file");
+    CHECK(std::filesystem::is_directory(occupied));
+    CHECK(std::ranges::distance(std::filesystem::directory_iterator(directory.path())) == 1);
 }
 
 void point_checkpoint_at_blank_line(const std::filesystem::path& directory, std::size_t sequence) {

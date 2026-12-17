@@ -78,6 +78,7 @@
     "Version one decoding distinguishes optional fields and unsigned setting numbers"
   ],
   "tests/sentinel_integration_tests": [
+    "A failed rename removes the temporary file and preserves the destination",
     "A failing checkpoint write cannot suppress the power hold or terminal attempt",
     "A hold retains the offset without claiming a completed position",
     "A job waits for correlated fresh Idle after the final acknowledgment",
@@ -85,6 +86,7 @@
     "An offset from a previous observation phase cannot establish a checkpoint frame",
     "Changing away from the verified work system permanently invalidates the job setup",
     "Controller rejection, alarm, and unconfirmed completion produce distinct results",
+    "Failed checkpoint syncs leave only complete records visible to a fresh reader",
     "Hold and stop distinguish deceleration from a retained held queue",
     "Incomplete journal publication preserves the last durable recovery boundary",
     "Journal stages the original file and scans backward through durable checkpoints",
