@@ -648,8 +648,9 @@ TEST_CASE("Failed checkpoint syncs leave only complete records visible to a fres
     const auto remaining = std::exchange(sync_countdown(), 0U);
     REQUIRE(remaining == 0);
     REQUIRE(failed);
-    CHECK(failed->error == std::errc::io_error);
-    CHECK(failed->detail == (call == 1 ? "sync journal temporary file" : "sync journal directory"));
+    CHECK(failed.value_or(core::Failure{}).error == std::errc::io_error);
+    CHECK(failed.value_or(core::Failure{}).detail ==
+          (call == 1 ? "sync journal temporary file" : "sync journal directory"));
     CHECK(read(directory / "job.json") == metadata);
     for (const auto& entry : std::filesystem::directory_iterator(directory)) {
         CHECK_FALSE(entry.path().filename().string().starts_with(".sender-write-"));
@@ -668,7 +669,7 @@ TEST_CASE("A failed rename removes the temporary file and preserves the destinat
     REQUIRE(std::filesystem::create_directory(occupied));
     const auto failed = io::publish_file(occupied, "record");
     REQUIRE(failed);
-    CHECK(failed->detail == "publish journal file");
+    CHECK(failed.value_or(core::Failure{}).detail == "publish journal file");
     CHECK(std::filesystem::is_directory(occupied));
     CHECK(std::ranges::distance(std::filesystem::directory_iterator(directory.path())) == 1);
 }
@@ -753,9 +754,9 @@ TEST_CASE("Only explicit verified ordered finite profile bounds can supply a sig
     const auto profile = std::get<core::MachineProfile>(io::load_machine_profile(config));
     REQUIRE(profile.envelope_verified);
     REQUIRE(profile.envelope);
-    CHECK(profile.envelope->minimum.x_mm == -23);
-    CHECK(profile.envelope->maximum.y_mm == 8);
-    CHECK(profile.envelope->minimum.z_mm == -9);
+    CHECK(profile.envelope.value_or(core::Envelope{}).minimum.x_mm == -23);
+    CHECK(profile.envelope.value_or(core::Envelope{}).maximum.y_mm == 8);
+    CHECK(profile.envelope.value_or(core::Envelope{}).minimum.z_mm == -9);
     write(config, bounds + "z_max=0\n");
     CHECK_FALSE(std::get<core::MachineProfile>(io::load_machine_profile(config)).envelope_verified);
     for (const auto* suffix :

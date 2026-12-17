@@ -65,8 +65,10 @@ void accepts(const Example& example, const Json& input) {
     CHECK(request->spec->command == example.command);
     CHECK(request->spec->name == example.name);
     CHECK(request->arguments.dump() == Json::parse(example.payload).dump());
-    CHECK(request->id == (example.needs_ids ? "r-1" : ""));
-    CHECK(request->service_id == (example.needs_ids ? "S_2" : ""));
+    const auto* expected_id = example.needs_ids ? "r-1" : "";
+    const auto* expected_service = example.needs_ids ? "S_2" : "";
+    CHECK(request->id == expected_id);
+    CHECK(request->service_id == expected_service);
 }
 
 TEST_CASE("Every command preserves its payload and uses only the required request identities") {
@@ -145,6 +147,14 @@ TEST_CASE("Version one decoding distinguishes optional fields and unsigned setti
     }
 }
 
+void check_identity(const Json& input, std::string_view key, std::string_view expected) {
+    const auto result = parse_request(input.dump());
+    const auto* request = std::get_if<Request>(&result);
+    REQUIRE(request != nullptr);
+    const auto& actual = key == "request_id" ? request->id : request->service_id;
+    CHECK(actual == expected);
+}
+
 TEST_CASE("Both request identifiers accept the last legal byte and reject invalid characters") {
     constexpr std::size_t limit = 128;
     for (const auto* key : {"request_id", "service_id"}) {
@@ -153,11 +163,7 @@ TEST_CASE("Both request identifiers accept the last legal byte and reject invali
         for (const auto length : {limit - 1, limit}) {
             const std::string expected(length, 'x');
             input[key] = expected;
-            const auto result = parse_request(input.dump());
-            const auto* request = std::get_if<Request>(&result);
-            REQUIRE(request != nullptr);
-            CHECK((std::string_view(key) == "request_id" ? request->id : request->service_id) ==
-                  expected);
+            check_identity(input, key, expected);
         }
         for (const auto& value : Json::array(
                  {"", false, 0, nullptr, "x.", "x y", "x/y", std::string(limit + 1, 'x')})) {
