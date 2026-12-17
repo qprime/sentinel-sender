@@ -1439,6 +1439,35 @@ TEST_CASE("Abort settles an alarmed settings read even without a reset reply", "
                            "operator requested controller reset during settings read");
 }
 
+void check_completed_history(const Fixture& rig, io::LocalClient& observer, const Json& accepted,
+                             const Json& terminal) {
+    const auto page = request(observer, "events");
+    REQUIRE_FALSE(page.at("gap").get<bool>());
+    std::vector<std::string> outcomes;
+    std::uint64_t sequence = 0;
+    for (const auto& event : page.at("events")) {
+        CHECK(event.at("sequence") == ++sequence);
+        const auto& payload = event.at("payload");
+        if (event.at("type") == "operation" &&
+            payload.at("operation_id") == accepted.at("operation_id")) {
+            outcomes.push_back(payload.at("outcome").get<std::string>());
+        }
+    }
+    const std::vector<std::string> expected{"accepted", "completed"};
+    CHECK(outcomes == expected);
+    CHECK(page.at("next_after") == sequence);
+    const auto run = accepted.at("run_id").get<std::string>();
+    const auto directory = rig.root / "jobs" / run;
+    const auto metadata = Json::parse(read_file(directory / "job.json"));
+    CHECK(metadata.at("status") == terminal.at("outcome"));
+    const auto record =
+        Json::parse(read_file(directory / metadata.at("latest_record").get<std::string>()));
+    CHECK(record.at("job_id") == run);
+    CHECK(record.at("completed_lines") == 1);
+    CHECK(record.at("transmitted_lines") == 1);
+    CHECK(record.at("line_number") == 1);
+}
+
 TEST_CASE("Two CLI clients share one service, deduplicate a run and observe durable completion") {
     Fixture rig;
     auto observer = rig.client();
@@ -1460,7 +1489,9 @@ TEST_CASE("Two CLI clients share one service, deduplicate a run and observe dura
 
     hold_and_resume(*observer);
     rig.controller->release_job();
-    check_single_program_completed(rig, wait_operation(*observer, result));
+    const auto terminal = wait_operation(*observer, result);
+    check_single_program_completed(rig, terminal);
+    check_completed_history(rig, *observer, result, terminal);
 }
 
 void home_and_zero(const Fixture& rig, io::LocalClient& observer) {
