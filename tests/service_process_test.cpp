@@ -1783,6 +1783,38 @@ TEST_CASE("Hold and abort during managed entry gate every remaining move", "[man
           std::vector<std::string>{"$J=G21G90G53Z-5.000000F300.000000"});
 }
 
+TEST_CASE("An abort during the managed retract prevents the return traverse", "[managed-run]") {
+    Fixture rig{kManagedFixture};
+    auto client = rig.client();
+    home_and_zero(rig, *client);
+    std::ofstream(rig.program) << kMarkerProgram;
+    rig.controller->accept_program();
+    const auto run = run_managed(rig, *client, "marker");
+    REQUIRE(run.at("outcome") == "accepted");
+    constexpr unsigned before_end = 7;
+    eventually([&] { return rig.controller->program_lines() == before_end; });
+    rig.controller->defer_managed_jog();
+    rig.controller->release_job();
+    eventually([&] {
+        return request(*client, "status").at("state").at("controller").at("state") == "Jog";
+    });
+    REQUIRE(
+        request(*client, "operation", {{"operation_id", run.at("operation_id")}}).at("outcome") ==
+        "accepted");
+    const auto before = managed_motion_trace(*rig.controller);
+    REQUIRE_FALSE(before.empty());
+    CHECK(before.back() == "$J=G21G90G53Z-5.000000F300.000000");
+    CHECK(std::ranges::count(before, "M2") == 1);
+    CHECK(std::ranges::count(before, "M5") == 1);
+    check_marker_abort(*client, run);
+    const auto after = managed_motion_trace(*rig.controller);
+    CHECK(after == before);
+    CHECK(std::ranges::find(after, "$J=G21G90G53X4.000000Y6.000000F300.000000") == after.end());
+    const auto metadata = Json::parse(
+        read_file(rig.root / "jobs" / run.at("run_id").get<std::string>() / "job.json"));
+    CHECK(metadata.at("status") == "aborted");
+}
+
 TEST_CASE("A drained carve stops its spindle when the final position is unavailable",
           "[managed-run]") {
     Fixture rig{kManagedFixture};

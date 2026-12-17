@@ -126,6 +126,7 @@
     "A waiting CLI displays passive progress and exits cleanly",
     "Abort settles an alarmed settings read even without a reset reply",
     "An Idle GRBL cannot accept a settings write while Sender stages a job",
+    "An abort during the managed retract prevents the return traverse",
     "An alarm during spindle warm-up leaves the original checkpoint assessable",
     "An explicit abort resets a silent home even after status becomes stale",
     "An incomplete settings read invalidates contradicted unit evidence",
