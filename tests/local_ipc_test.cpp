@@ -64,7 +64,7 @@ TEST_CASE("An oversized response closes the socket without sending a partial fra
     std::array<char, 1> data{};
     bool observed = false;
     socket.async_read_some(boost::asio::buffer(data),
-                           [&](boost::system::error_code error, std::size_t count) {
+                           [&observed](boost::system::error_code error, std::size_t count) {
                                CHECK(error == boost::asio::error::eof);
                                CHECK(count == 0);
                                observed = true;

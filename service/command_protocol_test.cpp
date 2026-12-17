@@ -49,12 +49,12 @@ Json envelope(std::string_view name) {
     return {{"command", name}, {"schema_version", 1}, {"request_id", "r-1"}, {"service_id", "S_2"}};
 }
 
-void rejects(std::string_view bytes) {
+void rejects(std::string_view bytes, const std::string& reason) {
     CAPTURE(bytes);
     const auto result = parse_request(bytes);
     const auto* failure = std::get_if<core::Failure>(&result);
     REQUIRE(failure != nullptr);
-    CHECK_FALSE(failure->detail.empty());
+    CHECK(failure->detail.find(reason) != std::string::npos);
 }
 
 void accepts(const Example& example, const Json& input) {
@@ -79,13 +79,13 @@ TEST_CASE("Every command preserves its payload and uses only the required reques
         input["arguments"] = Json::parse(example.payload);
         accepts(example, input);
         input["arguments"]["unexpected"] = 1;
-        rejects(input.dump());
+        rejects(input.dump(), "invalid arguments for " + std::string(example.name));
         input["arguments"].erase("unexpected");
         for (const auto* key : {"request_id", "service_id"}) {
             auto omitted = input;
             omitted.erase(key);
             if (example.needs_ids) {
-                rejects(omitted.dump());
+                rejects(omitted.dump(), "request_id and service_id");
             } else {
                 accepts(example, omitted);
             }
@@ -97,11 +97,13 @@ TEST_CASE("Invalid envelopes and malformed command fields are rejected before ad
     for (const auto* bytes :
          {"{", "null", "[]", "{}", R"({"command":"status"})", R"({"schema_version":1})",
           R"({"schema_version":2,"command":"status"})",
-          R"({"schema_version":"1","command":"status"})", R"({"schema_version":1,"command":false})",
-          R"({"schema_version":1,"command":"Status"})",
-          R"({"schema_version":1,"command":"status","arguments":[]})"}) {
-        rejects(bytes);
+          R"({"schema_version":"1","command":"status"})",
+          R"({"schema_version":1,"command":false})"}) {
+        rejects(bytes, "schema version 1");
     }
+    rejects(R"({"schema_version":1,"command":"Status"})", "unknown command");
+    rejects(R"({"schema_version":1,"command":"status","arguments":[]})",
+            "invalid arguments for status");
     struct Invalid {
         std::string_view name;
         std::string_view arguments;
@@ -131,7 +133,7 @@ TEST_CASE("Invalid envelopes and malformed command fields are rejected before ad
     for (const auto& row : invalid) {
         auto input = envelope(row.name);
         input["arguments"] = Json::parse(row.arguments);
-        rejects(input.dump());
+        rejects(input.dump(), "invalid arguments for " + std::string(row.name));
     }
 }
 
@@ -168,7 +170,7 @@ TEST_CASE("Both request identifiers accept the last legal byte and reject invali
         for (const auto& value : Json::array(
                  {"", false, 0, nullptr, "x.", "x y", "x/y", std::string(limit + 1, 'x')})) {
             input[key] = value;
-            rejects(input.dump());
+            rejects(input.dump(), "request_id and service_id");
         }
     }
 }

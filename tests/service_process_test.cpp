@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/local/stream_protocol.hpp>
 #include <boost/asio/read_until.hpp>
 #include <boost/asio/write.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -1468,6 +1469,18 @@ void check_completed_history(const Fixture& rig, io::LocalClient& observer, cons
     CHECK(record.at("line_number") == 1);
 }
 
+void attach_slow_observer(const Fixture& rig, boost::asio::local::stream_protocol::socket& slow) {
+    slow.connect(boost::asio::local::stream_protocol::endpoint(rig.socket.string()));
+    std::string requests;
+    constexpr unsigned batch = 128;
+    for (unsigned index = 0; index < batch; ++index) {
+        requests += R"({"schema_version":1,"command":"events"})"
+                    "\n";
+    }
+    boost::asio::write(slow, boost::asio::buffer(requests));
+    eventually([&slow] { return slow.available() != 0; });
+}
+
 TEST_CASE("Two CLI clients share one service, deduplicate a run and observe durable completion") {
     Fixture rig;
     auto observer = rig.client();
@@ -1487,6 +1500,13 @@ TEST_CASE("Two CLI clients share one service, deduplicate a run and observe dura
     const auto conflict = request(*observer, "run", {{"file", "/different.nc"}}, "operator-run");
     CHECK(conflict.at("outcome") == "conflict");
 
+    // Leave the observer unread through both control operations.
+    boost::asio::io_context loop;
+    using Protocol = boost::asio::local::stream_protocol;
+    Protocol::socket slow(loop);
+    attach_slow_observer(rig, slow);
+    CHECK(request(*observer, "operation", {{"operation_id", result.at("operation_id")}})
+              .at("outcome") == "accepted");
     hold_and_resume(*observer);
     rig.controller->release_job();
     const auto terminal = wait_operation(*observer, result);
@@ -1823,10 +1843,10 @@ TEST_CASE("An abort during the managed retract prevents the return traverse", "[
     const auto run = run_managed(rig, *client, "marker");
     REQUIRE(run.at("outcome") == "accepted");
     constexpr unsigned before_end = 7;
-    eventually([&] { return rig.controller->program_lines() == before_end; });
+    eventually([&rig] { return rig.controller->program_lines() == before_end; });
     rig.controller->defer_managed_jog();
     rig.controller->release_job();
-    eventually([&] {
+    eventually([&client] {
         return request(*client, "status").at("state").at("controller").at("state") == "Jog";
     });
     REQUIRE(
@@ -1878,7 +1898,7 @@ TEST_CASE("Home, work zero and a bounded jog share status while disconnect cance
     observer.reset();
     observer = rig.client();
     const auto polls = rig.controller->status_requests();
-    eventually([&] { return rig.controller->status_requests() > polls; });
+    eventually([&rig, polls] { return rig.controller->status_requests() > polls; });
     CHECK(request(*observer, "operation", {{"operation_id", moving.at("operation_id")}})
               .at("outcome") == "accepted");
     CHECK(rig.controller->cancellations() == 0);

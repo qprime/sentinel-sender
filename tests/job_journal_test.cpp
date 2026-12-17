@@ -20,6 +20,7 @@
 #include "sentinel/machine/job.hpp"
 #include "temporary_directory.hpp"
 
+#ifdef SENTINEL_WRAP_FSYNC
 namespace {
 // The journal also runs on background workers. Only inject on the calling test thread.
 unsigned& sync_countdown() {
@@ -28,15 +29,21 @@ unsigned& sync_countdown() {
 }
 }  // namespace
 
-extern "C" int __real_fsync(int descriptor);
-extern "C" int __wrap_fsync(int descriptor) {
+// GNU ld requires these symbol names for --wrap=fsync.
+extern "C" int system_sync(int descriptor) asm("__real_fsync");
+extern "C" int injected_sync(int descriptor) asm("__wrap_fsync");
+extern "C" int injected_sync(int descriptor) {
     auto& remaining = sync_countdown();
-    if (remaining != 0 && --remaining == 0) {
-        errno = EIO;
-        return -1;
+    if (remaining != 0) {
+        --remaining;
+        if (remaining == 0) {
+            errno = EIO;
+            return -1;
+        }
     }
-    return __real_fsync(descriptor);
+    return system_sync(descriptor);
 }
+#endif
 
 namespace sentinel::tests {
 namespace {
@@ -189,6 +196,29 @@ TEST_CASE("A job waits for correlated fresh Idle after the final acknowledgment"
     CHECK(rig.job.snapshot().state == JobState::completed);
 }
 
+void check_terminal_failure(JobHarness& rig) {
+    rig.accept(3);
+    CHECK(rig.job.snapshot().progress.completed == 2);
+    rig.now += kPollingDelay;
+    rig.job.tick(rig.now);
+    REQUIRE(std::holds_alternative<ObserveJob>(rig.actions.back()));
+    const auto final_request = std::get<ObserveJob>(rig.actions.back()).request;
+    auto old = rig.status(ControllerState::idle, final_request);
+    old.observed_at = rig.now - 1ms;
+    rig.job.on_controller(old, rig.now);
+    auto previous_session = rig.status(ControllerState::idle, final_request);
+    previous_session.epoch = kEpoch - 1;
+    rig.job.on_controller(previous_session, rig.now);
+    CHECK(rig.job.snapshot().progress.completed == 2);
+    REQUIRE(std::holds_alternative<ObserveJob>(rig.actions.back()));
+    rig.response(ControllerState::idle);
+    REQUIRE(std::get<core::JobRecord>(rig.actions.back()).terminal);
+    CHECK(rig.job.snapshot().state == JobState::finalizing);
+    rig.job.on_saved(core::Failure{"disk full", {}}, rig.now);
+    CHECK(rig.job.snapshot().state == JobState::failed);
+    CHECK(rig.job.snapshot().reason.find("disk full") != std::string::npos);
+}
+
 TEST_CASE("Program end waits for buffered motion to reach correlated Idle") {
     std::string_view ending;
     SECTION("M2") { ending = "M2"; }
@@ -215,23 +245,7 @@ TEST_CASE("Program end waits for buffered motion to reach correlated Idle") {
     CHECK_FALSE(boundary.terminal);
     rig.job.on_saved(std::nullopt, rig.now);
     CHECK(std::get<SendJobLine>(rig.actions.back()).text == ending);
-    rig.accept(3);
-    CHECK(rig.job.snapshot().progress.completed == 2);
-    const auto final_request = std::get<ObserveJob>(rig.actions.back()).request;
-    auto old = rig.status(ControllerState::idle, final_request);
-    old.observed_at = rig.now - 1ms;
-    rig.job.on_controller(old, rig.now);
-    auto previous_session = rig.status(ControllerState::idle, final_request);
-    previous_session.epoch = kEpoch - 1;
-    rig.job.on_controller(previous_session, rig.now);
-    CHECK(rig.job.snapshot().progress.completed == 2);
-    REQUIRE(std::holds_alternative<ObserveJob>(rig.actions.back()));
-    rig.response(ControllerState::idle);
-    REQUIRE(std::get<core::JobRecord>(rig.actions.back()).terminal);
-    CHECK(rig.job.snapshot().state == JobState::finalizing);
-    rig.job.on_saved(core::Failure{"disk full", {}}, rig.now);
-    CHECK(rig.job.snapshot().state == JobState::failed);
-    CHECK(rig.job.snapshot().reason.find("disk full") != std::string::npos);
+    check_terminal_failure(rig);
 }
 
 TEST_CASE("Unknown positions record progress and leave a checkpoint ineligible") {
@@ -455,6 +469,7 @@ TEST_CASE("Power loss freezes the transmitted prefix even if an acknowledgment a
     rig.start();
     rig.line(1, LineResult::queued);
     rig.line(1, LineResult::transmitted);
+    const auto first_blocked_action = rig.actions.size();
     rig.job.interrupt_power(rig.now);
     rig.line(1, LineResult::acknowledged);
     rig.response(ControllerState::idle);
@@ -467,9 +482,9 @@ TEST_CASE("Power loss freezes the transmitted prefix even if an acknowledgment a
     CHECK(record.snapshot.power_hold == core::PowerHold::idle_reported);
     rig.job.on_saved(std::nullopt, rig.now);
     CHECK(rig.job.snapshot().state == JobState::interrupted);
-    CHECK(std::ranges::count_if(rig.actions, [](const auto& action) {
-              return std::holds_alternative<SendJobLine>(action);
-          }) == 1);
+    for (auto index = first_blocked_action; index < rig.actions.size(); ++index) {
+        CHECK_FALSE(std::holds_alternative<SendJobLine>(rig.actions.at(index)));
+    }
 }
 
 TEST_CASE("UPS interruption remains terminal when USB GRBL reports Idle") {
@@ -632,6 +647,7 @@ TEST_CASE("Incomplete journal publication preserves the last durable recovery bo
     CHECK(read(metadata_path) == before);
 }
 
+#ifdef SENTINEL_WRAP_FSYNC
 TEST_CASE("Failed checkpoint syncs leave only complete records visible to a fresh reader") {
     JournalFixture fixture;
     io::Journal journal(fixture.settings);
@@ -662,6 +678,8 @@ TEST_CASE("Failed checkpoint syncs leave only complete records visible to a fres
     CHECK(saved.checkpoints.front().record.snapshot.progress.source_line == (call == 1 ? 2 : 4));
     CHECK(saved.checkpoints.back().record.snapshot.progress.source_line == 2);
 }
+
+#endif
 
 TEST_CASE("A failed rename removes the temporary file and preserves the destination") {
     TemporaryDirectory directory;
@@ -744,6 +762,15 @@ TEST_CASE("TOML settings and profiles validate machine references") {
     CHECK_FALSE(altmill.envelope.has_value());
 }
 
+void check_signed_profile(const std::filesystem::path& config) {
+    const auto profile = std::get<core::MachineProfile>(io::load_machine_profile(config));
+    REQUIRE(profile.envelope_verified);
+    REQUIRE(profile.envelope);
+    CHECK(profile.envelope.value_or(core::Envelope{}).minimum.x_mm == -23);
+    CHECK(profile.envelope.value_or(core::Envelope{}).maximum.y_mm == 8);
+    CHECK(profile.envelope.value_or(core::Envelope{}).minimum.z_mm == -9);
+}
+
 TEST_CASE("Only explicit verified ordered finite profile bounds can supply a signed envelope") {
     TemporaryDirectory directory;
     const auto config = directory.path() / "machine.toml";
@@ -751,12 +778,7 @@ TEST_CASE("Only explicit verified ordered finite profile bounds can supply a sig
     const std::string bounds =
         header + "[envelope]\nx_min=-23\nx_max=4\ny_min=-3\ny_max=8\nz_min=-9\n";
     write(config, bounds + "z_max=0\nverified=true\n");
-    const auto profile = std::get<core::MachineProfile>(io::load_machine_profile(config));
-    REQUIRE(profile.envelope_verified);
-    REQUIRE(profile.envelope);
-    CHECK(profile.envelope.value_or(core::Envelope{}).minimum.x_mm == -23);
-    CHECK(profile.envelope.value_or(core::Envelope{}).maximum.y_mm == 8);
-    CHECK(profile.envelope.value_or(core::Envelope{}).minimum.z_mm == -9);
+    check_signed_profile(config);
     write(config, bounds + "z_max=0\n");
     CHECK_FALSE(std::get<core::MachineProfile>(io::load_machine_profile(config)).envelope_verified);
     for (const auto* suffix :
