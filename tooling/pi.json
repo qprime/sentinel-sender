@@ -86,6 +86,13 @@
       "kind": "check",
       "bundle": "parser",
       "area": "sparse heap"
+    },
+    {
+      "id": "selection-tooling-performance",
+      "profile": "cpp-cmake",
+      "kind": "check",
+      "bundle": "selection",
+      "area": "Reviewed cases (tooling-performance)"
     }
   ]
 }

@@ -94,6 +94,24 @@ def target_review():
     r.finish()
 
 
+def check_selections():
+    review = Review("Sentinel Sender", ".", run / "selection", runtime)
+    jobs = (
+        {"tooling-performance": run / "pi/evidence/tests.xml"}
+        if pi
+        else {p: run / f"host/evidence/{p}.xml" for p in ("dev", "sanitize")}
+    )
+    for preset, report in jobs.items():
+        review.check(
+            preset,
+            f"Reviewed cases ({preset})",
+            [[sys.executable, "-B", "tooling/check_cases.py", Path("build") / preset, report]],
+            "Registered commands, binary digests and executed cases agree.",
+            "Review the current build, case differences and assertion output.",
+        )
+    review.finish()
+
+
 def traces():
     r = Review("Sentinel Sender", ".", run / "parser", runtime)
     for tool in ["perf", "heaptrack"]:
@@ -139,6 +157,7 @@ else:
     )
     if (run / "host/report.json").exists():
         view(run / "host", "Host checks and workloads", "Normal operation")
+check_selections()
 idle()
 subprocess.run(
     [

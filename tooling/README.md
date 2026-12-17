@@ -5,7 +5,7 @@ owns the [plan](default.json) and local evidence. Run from the project root.
 Read the command exit status and `build/tooling/default.latest`, which names the
 directory inside `build/tooling/` containing `iteration.json`, `collection.log`,
 and each bundle's report and evidence. Exit 1 indicates a failed check, 2 a gap
-or invalid run. An interrupted or invalid run can leave an older pointer. Check the
+or invalid run. An interrupted run can leave no pointer. Check the
 printed directory and revision. Keep curated runs separately and prune unused
 directories. No viewer or network service is needed for local verification.
 
@@ -35,3 +35,20 @@ The [collector](collect.py) uses strace, GNU Time, perf, heaptrack and
 FlameGraph scripts. Use PATH or locally extracted tools in build/tools/fg,
 ht/usr and perf-local/root/usr. On the Pi also stage GNU Time under
 build/tools/time-local/root/usr. Preserve private traces locally.
+
+## Reviewed test selection
+
+Use [the test review workflow](../docs/workflows/testing.md) before changing
+[the active inventory](cases.json). The selection bundle matches each CTest
+registration to a command and the individual results in that iteration's JUnit
+file. Each Catch2 invocation must report a single passing test with assertions.
+The help and version checks use CLI exit status. A fresh link records the
+executable digest. The audit checks the service, CLI and test executables
+against their recorded digests and records the observed hashes. A missing
+stamp requires rebuilding the corresponding executable. These checks detect
+accidental substitutions and omissions. They assume a trusted build directory.
+
+The verifier clears the target's previous pointer when starting a new
+verification. Only read the pointer for the completed invocation and compare
+its revision and path with the command output. Inspect the decision even when
+a pointer exists. A failure can also have a complete evidence record.

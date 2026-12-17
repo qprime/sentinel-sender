@@ -91,6 +91,11 @@ def main() -> int:
     os.chdir(ROOT)
     os.umask(0o077)
     STORE.mkdir(parents=True, exist_ok=True)
+    if not re.fullmatch("[a-z0-9_-]+", args.target):
+        raise ValueError("invalid target")
+    latest = STORE / (args.target + ".latest")
+    if not args.install_from:
+        latest.unlink(missing_ok=True)
     if args.install_from:
         install(args.install_from)
         return 0
@@ -100,8 +105,6 @@ def main() -> int:
     tree = STORE / pin["revision"]
     if not tree.is_dir() or tree.is_symlink() or digest(tree) != pin["sha256"]:
         raise ValueError("missing or changed profile. Restore the pinned installation")
-    if not re.fullmatch("[a-z0-9_-]+", args.target):
-        raise ValueError("invalid target")
     plan = CONFIG / (args.target + ".json")
     if not json.loads(plan.read_text(encoding="utf-8"))["checks"]:
         raise ValueError("expected checks")
@@ -143,9 +146,11 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    if source_revision() != revision:
+        raise ValueError("source changed during verification")
     pointer = run / "pointer"
     pointer.write_text(run.name + "\n")
-    pointer.replace(STORE / (args.target + ".latest"))
+    pointer.replace(latest)
     return status
 
 

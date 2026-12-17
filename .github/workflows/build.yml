@@ -27,7 +27,9 @@ jobs:
         run: |
           cmake --preset "${{ matrix.preset }}"
           cmake --build --preset "${{ matrix.preset }}" --parallel 3
-          ctest --preset "${{ matrix.preset }}"
+          report="$RUNNER_TEMP/${{ matrix.preset }}.xml"
+          ctest --preset "${{ matrix.preset }}" --no-tests=error --output-junit "$report"
+          python tooling/check_cases.py "build/${{ matrix.preset }}" "$report"
 
   guidance-and-lint:
     name: Policy freshness and C++ lint

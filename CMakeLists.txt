@@ -14,6 +14,13 @@ if(SENTINEL_CLANG_TIDY)
 endif()
 
 function(sentinel_configure_target target)
+    get_target_property(kind ${target} TYPE)
+    if(BUILD_TESTING AND kind STREQUAL "EXECUTABLE")
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" "-DPROGRAM=$<TARGET_FILE:${target}>"
+                    -P "${PROJECT_SOURCE_DIR}/cmake/StampExecutable.cmake"
+            VERBATIM)
+    endif()
     target_compile_options(${target} PRIVATE
         -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror)
     if(SENTINEL_SANITIZERS)
