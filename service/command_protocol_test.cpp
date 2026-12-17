@@ -147,7 +147,7 @@ TEST_CASE("Version one decoding distinguishes optional fields and unsigned setti
     }
 }
 
-void check_identity(const Json& input, std::string_view key, std::string_view expected) {
+void check_identity(std::string_view key, const Json& input, std::string_view expected) {
     const auto result = parse_request(input.dump());
     const auto* request = std::get_if<Request>(&result);
     REQUIRE(request != nullptr);
@@ -163,7 +163,7 @@ TEST_CASE("Both request identifiers accept the last legal byte and reject invali
         for (const auto length : {limit - 1, limit}) {
             const std::string expected(length, 'x');
             input[key] = expected;
-            check_identity(input, key, expected);
+            check_identity(key, input, expected);
         }
         for (const auto& value : Json::array(
                  {"", false, 0, nullptr, "x.", "x y", "x/y", std::string(limit + 1, 'x')})) {

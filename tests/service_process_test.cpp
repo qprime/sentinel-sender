@@ -2489,8 +2489,7 @@ void check_recovery_journal(const Fixture& rig, const Json& replayed,
     CHECK(read_file(expected.staged) == read_file(run / "program.nc"));
 }
 
-TEST_CASE("Checkpoint pages exclude their cursor and unknown plans cannot authorize motion",
-          "[recovery]") {
+TEST_CASE("Checkpoint pages exclude the requested sequence and all later records", "[recovery]") {
     const Fixture rig(Fixture::MachineConfig{machine_recovery_config()});
     seed_recovery_journal(rig);
     auto client = rig.client();
@@ -2503,13 +2502,17 @@ TEST_CASE("Checkpoint pages exclude their cursor and unknown plans cannot author
     REQUIRE(details.at("checkpoints").size() == 1);
     CHECK(details.at("checkpoints").front().at("sequence") == kOlderCheckpoint);
     CHECK(details.at("before_sequence").is_null());
-    const auto selected = select_older_recovery(rig);
-    const auto wrong = selected.at("plan_id").get<std::string>() + "-old";
-    for (const auto* verb : {"recover-setup", "recover", "recover-spindle"}) {
-        CAPTURE(verb);
-        CHECK(recovery_request(*client, verb, wrong).at("outcome") == "rejected");
-    }
     CHECK(rig.controller->recovery_trace().empty());
+}
+
+void reject_superseded(const Fixture& rig, io::LocalClient& client, const Json& old,
+                       std::string_view verb) {
+    CAPTURE(verb);
+    const auto before = rig.controller->recovery_trace().size();
+    const auto refused = recovery_request(client, verb, old);
+    REQUIRE(refused.at("outcome") == "rejected");
+    CHECK(refused.at("reason") == "unknown or superseded recovery plan");
+    CHECK(rig.controller->recovery_trace().size() == before);
     CHECK(rig.controller->program_lines() == 0);
 }
 
@@ -2533,16 +2536,21 @@ TEST_CASE("Recovery rewinds to the next sendable line and waits for separate spi
     REQUIRE(rig.controller->recovery_trace().empty());
     home_and_zero(rig, *client);
 
+    const auto& obsolete = latest.at("details").at("plan_id");
+    REQUIRE(obsolete != plan_id);
+    reject_superseded(rig, *client, obsolete, "recover-setup");
     const auto setup = recovery_request(*client, "recover-setup", plan_id);
     INFO(setup.dump());
     REQUIRE(setup.at("outcome") == "completed");
     CHECK(setup.at("details").at("path_machine_mm").at("approach").at("z_mm") == -6);
+    reject_superseded(rig, *client, obsolete, "recover");
     const auto positioned = recovery_request(*client, "recover", plan_id);
     INFO(positioned.dump());
     REQUIRE(positioned.at("outcome") == "completed");
     CHECK(positioned.at("state_after").at("recovery").at("awaiting_spindle_approval") == true);
     check_positioning_wire(*rig.controller);
     rig.controller->release_job();
+    reject_superseded(rig, *client, obsolete, "recover-spindle");
     const auto replayed = recovery_request(*client, "recover-spindle", plan_id);
     INFO(replayed.dump());
     REQUIRE(replayed.at("outcome") == "completed");

@@ -1,5 +1,6 @@
 #include "sentinel/io/local_ipc.hpp"
 
+#include <array>
 #include <chrono>
 #include <string>
 #include <thread>
@@ -49,7 +50,29 @@ TEST_CASE("Local exchanges count the delimiter in both request and response limi
     CHECK(std::holds_alternative<core::Failure>(client.exchange("two\nlines")));
     CHECK(std::get<std::string>(client.exchange(maximum)) == maximum);
     CHECK(std::get<std::string>(client.exchange("large")) == std::string(kResponseBytes - 1, 'v'));
-    CHECK(std::holds_alternative<core::Failure>(client.exchange("overflow")));
+}
+
+TEST_CASE("An oversized response closes the socket without sending a partial frame") {
+    TemporaryDirectory directory;
+    const auto endpoint = directory.path() / "control.sock";
+    boost::asio::io_context loop;
+    io::LocalServer server(loop, respond, [](auto) {});
+    REQUIRE_FALSE(server.listen(endpoint));
+    Protocol::socket socket(loop);
+    socket.connect(Protocol::endpoint(endpoint.string()));
+    boost::asio::write(socket, boost::asio::buffer(std::string{"overflow\n"}));
+    std::array<char, 1> data{};
+    bool observed = false;
+    socket.async_read_some(boost::asio::buffer(data),
+                           [&](boost::system::error_code error, std::size_t count) {
+                               CHECK(error == boost::asio::error::eof);
+                               CHECK(count == 0);
+                               observed = true;
+                           });
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (!observed && loop.run_one_until(deadline) != 0) {
+    }
+    REQUIRE(observed);
 }
 
 TEST_CASE("The socket server dispatches complete lines in order and drops an oversized frame") {
