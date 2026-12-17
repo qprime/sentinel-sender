@@ -248,6 +248,26 @@ TEST_CASE("Program end waits for buffered motion to reach correlated Idle") {
     check_terminal_failure(rig);
 }
 
+TEST_CASE("Only a timeout for the pending observation can interrupt final drain") {
+    JobHarness rig;
+    rig.start();
+    rig.accept(1);
+    rig.accept(2);
+    rig.accept(3);
+    const auto request = std::get<ObserveJob>(rig.actions.back()).request;
+    constexpr auto timeout = machine::SessionReason::status_timeout;
+    rig.job.on_controller(machine::SessionNotice{kEpoch - 1, timeout, request}, rig.now);
+    rig.job.on_controller(machine::SessionNotice{kEpoch, timeout, StatusRequestId{0}}, rig.now);
+    CHECK(rig.job.snapshot().state == JobState::draining);
+    rig.job.on_controller(machine::SessionNotice{kEpoch, timeout, request}, rig.now);
+    const auto& saved = std::get<core::JobRecord>(rig.actions.back());
+    CHECK(saved.terminal);
+    CHECK_FALSE(saved.resume_eligible);
+    CHECK(saved.snapshot.state == JobState::uncertain);
+    CHECK(saved.snapshot.progress.completed == 0);
+    CHECK(saved.snapshot.progress.accepted == 3);
+}
+
 TEST_CASE("Unknown positions record progress and leave a checkpoint ineligible") {
     auto program = std::get<core::Program>(core::parse_program(kInput, kLineLimit));
     JobHarness rig(std::move(program), 1s);
@@ -792,6 +812,28 @@ TEST_CASE("Only explicit verified ordered finite profile bounds can supply a sig
     }
     for (const auto* suffix : {"port='relative'", "baud=0"}) {
         write(config, header + suffix);
+        CHECK(std::holds_alternative<core::Failure>(io::load_machine_profile(config)));
+    }
+}
+
+TEST_CASE("Managed profile feeds preserve separate raise and approach rates") {
+    TemporaryDirectory directory;
+    const auto config = directory.path() / "machine.toml";
+    const std::string header =
+        "[machine]\nid='bench'\nname='Bench'\ncontroller='grbl'\n[managed_run]\n";
+    write(config,
+          header + "retract_z_mm=7.5\ntraverse_feed_mm_per_min=240\napproach_feed_mm_per_min=35\n");
+    const auto settings =
+        std::get<core::MachineProfile>(io::load_machine_profile(config)).managed_run;
+    constexpr double kExpectedRetractMm = 7.5;
+    CHECK(settings.retract_z_mm == kExpectedRetractMm);
+    CHECK(settings.traverse_feed_mm_per_min == 240);
+    CHECK(settings.approach_feed_mm_per_min == 35);
+    for (const auto* invalid : {"retract_z_mm=0", "retract_z_mm=nan",
+                                "traverse_feed_mm_per_min=10001", "approach_feed_mm_per_min=0",
+                                "traverse_feed_mm_per_min=60\napproach_feed_mm_per_min=61"}) {
+        CAPTURE(invalid);
+        write(config, header + invalid);
         CHECK(std::holds_alternative<core::Failure>(io::load_machine_profile(config)));
     }
 }

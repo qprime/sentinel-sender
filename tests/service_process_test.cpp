@@ -28,6 +28,7 @@
 #include "sentinel/core/commands.hpp"
 #include "sentinel/io/journal.hpp"
 #include "sentinel/io/local_ipc.hpp"
+#include "sentinel/io/usb_serial.hpp"
 #include "sentinel/machine/controller_session.hpp"
 #include "temporary_directory.hpp"
 
@@ -712,6 +713,26 @@ class TestController {
     unsigned statuses_before_alarm_ = 0;
     std::jthread worker_;
 };
+
+TEST_CASE("Destroying a serial stream releases its exclusive pseudo-terminal for the next owner") {
+    const TestController controller(TestController::Config{});
+    boost::asio::io_context loop;
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
+        CAPTURE(attempt);
+        auto stream = io::make_usb_serial(controller.port());
+        bool opened = false;
+        stream->async_open(loop.get_executor(), [&opened](boost::system::error_code error) {
+            CHECK_FALSE(error);
+            opened = true;
+        });
+        loop.restart();
+        loop.run();
+        REQUIRE(opened);
+        stream.reset();
+        loop.restart();
+        loop.run();
+    }
+}
 
 Json send_message(io::LocalClient& connection, const Json& message) {
     const auto response = connection.exchange(message.dump());
@@ -1894,6 +1915,44 @@ TEST_CASE("A drained carve stops its spindle when the final position is unavaila
           2);
 }
 
+void reject_detached_jog(const Fixture& rig) {
+    const auto detached = rig.cli({"--submit", "jog", "x", "2"});
+    REQUIRE(detached.status == 1);
+    const auto error = Json::parse(detached.output);
+    CHECK(error.at("outcome") == "unavailable");
+    CHECK(error.at("reason") == "jog requires a client connection through completion");
+    CHECK(rig.controller->jogs() == 0);
+}
+
+void check_cancel_retry(io::LocalClient& observer, const Json& cancel) {
+    const auto retry = request(observer, "jog-cancel", Json::object(), "manual-cancel");
+    CHECK(retry.at("operation_id") == cancel.at("operation_id"));
+    CHECK(request(observer, "jog-cancel", Json::object(), "idle-cancel").at("outcome") ==
+          "rejected");
+}
+
+TEST_CASE(
+    "Explicit jog cancellation settles both operations and a retry sends no second cancellation") {
+    Fixture rig;
+    auto issuer = rig.client();
+    auto observer = rig.client();
+    home_and_zero(rig, *issuer);
+    reject_detached_jog(rig);
+    const auto move = request(*issuer, "jog", {{"axis", "x"}, {"distance_mm", 2}}, "manual-move");
+    REQUIRE(move.at("outcome") == "accepted");
+    eventually([&observer] {
+        return request(*observer, "status").at("state").at("controller").at("state") == "Jog";
+    });
+    const auto cancel = request(*observer, "jog-cancel", Json::object(), "manual-cancel");
+    REQUIRE(cancel.at("outcome") == "accepted");
+    CHECK(wait_operation(*observer, cancel).at("outcome") == "completed");
+    CHECK(wait_operation(*issuer, move).at("outcome") == "cancelled");
+    REQUIRE(rig.controller->cancellations() == 1);
+    check_cancel_retry(*observer, cancel);
+    CHECK(rig.controller->jogs() == 1);
+    CHECK(rig.controller->cancellations() == 1);
+}
+
 TEST_CASE("Home, work zero and a bounded jog share status while disconnect cancels the jog") {
     Fixture rig;
     auto observer = rig.client();
@@ -2243,6 +2302,27 @@ void check_restoration(const Fixture& rig, const Json& active, io::LocalClient& 
     CHECK(rig.controller->program_lines() == 1);
     const auto resume = request(observer, "resume", Json::object(), "after-restored");
     CHECK(resume.at("outcome") == "rejected");
+}
+
+TEST_CASE("An unreadable power history stays visible without preventing the safety hold") {
+    TestNut ups;
+    Fixture rig(ups.config());
+    auto observer = rig.client();
+    const auto active = start_power_job(rig, *observer);
+    const auto history = rig.root / "jobs" / "power-events.json";
+    REQUIRE_FALSE(io::publish_file(history, "{"));
+    ups.mode(TestNut::Mode::battery);
+    REQUIRE(wait_operation(*observer, active).at("outcome") == "interrupted");
+    eventually([&observer] {
+        const auto state = request(*observer, "status").at("state");
+        return state.at("power").at("journal_error") == "invalid power journal history";
+    });
+    CHECK(rig.controller->holds() >= 1);
+    CHECK(rig.controller->program_lines() == 1);
+    CHECK(read_file(history) == "{");
+    const auto events = request(*observer, "events").at("events");
+    CHECK(std::ranges::any_of(
+        events, [](const Json& event) { return event.at("type") == "power_journal_error"; }));
 }
 
 TEST_CASE("Pi-only UPS input loss interrupts an active run even when USB GRBL reports Idle") {

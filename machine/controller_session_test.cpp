@@ -515,6 +515,32 @@ TEST_CASE("A queued hold takes priority at the next write boundary") {
     CHECK(rig.wire->writes().back() == "!");
 }
 
+TEST_CASE("A queued hold retires resume without duplicating a pending status query") {
+    Harness rig;
+    rig.open();
+    rig.wire->stall();
+    rig.submit(LineId{1}, "G1 X1");
+    const auto before = rig.wire->writes().size();
+    rig.session->send_realtime(RealtimeCommand::resume);
+    rig.session->request_status(StatusRequestId{1});
+    rig.session->request_status(StatusRequestId{2});
+    rig.session->send_realtime(RealtimeCommand::hold);
+    rig.session->send_realtime(RealtimeCommand::hold);
+    rig.drain();
+    const auto notice = rig.last<SessionNotice>();
+    CHECK(notice.reason == SessionReason::control_unavailable);
+    CHECK(notice.request.value_or(StatusRequestId{0}).value == 2);
+    CHECK(rig.wire->writes().size() == before);
+    rig.wire->finish_write(std::string_view{"G1 X1\n"}.size());
+    rig.drain();
+    const auto& wire = rig.wire->writes();
+    REQUIRE(wire.size() == before + 2);
+    CHECK(wire.at(before) == "!");
+    CHECK(wire.back() == "?");
+    rig.feed("<Hold:0|MPos:1,0,0>\n");
+    CHECK(rig.last<StatusObservation>().request.value_or(StatusRequestId{0}).value == 1);
+}
+
 TEST_CASE("Reply timeout exposes the unresolved line and still accepts status requests") {
     SessionOptions options;
     options.reply_timeout = kShortTimeout;
