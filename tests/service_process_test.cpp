@@ -923,18 +923,18 @@ void check_single_program_completed(const Fixture& rig, const Json& result) {
 void check_genmitsu_settings(const Json& details, const Json& discovered_state) {
     CHECK(details.at("machine_id") == "test");
     CHECK(details.at("epoch") == discovered_state.at("epoch"));
-    const auto& settings = details.at("settings");
-    constexpr std::size_t kReportedSettings = 39;
-    CHECK(settings.size() == kReportedSettings);
-    const Json expected = {{"20", "0"},         {"21", "1"},       {"103", "123.450"},
-                           {"113", "1500.000"}, {"123", "10.000"}, {"130", "400.000"},
-                           {"131", "400.000"},  {"132", "80.000"}, {"133", "360.000"},
-                           {"700", "42"}};
-    Json sample = Json::object();
-    for (const auto& [key, value] : expected.items()) {
-        sample[key] = settings.at(key);
-    }
-    CHECK(sample == expected);
+    const Json expected = {
+        {"0", "10"},        {"1", "25"},         {"2", "0"},          {"3", "0"},
+        {"4", "0"},         {"5", "0"},          {"6", "0"},          {"10", "1"},
+        {"11", "0.010"},    {"12", "0.002"},     {"13", "0"},         {"20", "0"},
+        {"21", "1"},        {"22", "1"},         {"23", "3"},         {"24", "25.000"},
+        {"25", "500.000"},  {"26", "250"},       {"27", "2.000"},     {"30", "10000"},
+        {"31", "0"},        {"32", "0"},         {"100", "100.000"},  {"101", "100.000"},
+        {"102", "100.000"}, {"103", "123.450"},  {"110", "1500.000"}, {"111", "1500.000"},
+        {"112", "500.000"}, {"113", "1500.000"}, {"120", "10.000"},   {"121", "10.000"},
+        {"122", "10.000"},  {"123", "10.000"},   {"130", "400.000"},  {"131", "400.000"},
+        {"132", "80.000"},  {"133", "360.000"},  {"700", "42"}};
+    CHECK(details.at("settings") == expected);
 }
 
 void check_settings_failure(const Json& result, std::string_view outcome, std::string_view reason) {
@@ -1812,6 +1812,13 @@ TEST_CASE("Home, work zero and a bounded jog share status while disconnect cance
     const auto moving = request(*jogger, "jog", motion, "operator-jog");
     REQUIRE(moving.at("outcome") == "accepted");
     eventually([&] { return rig.controller->jogs() == 1; });
+    observer.reset();
+    observer = rig.client();
+    const auto polls = rig.controller->status_requests();
+    eventually([&] { return rig.controller->status_requests() > polls; });
+    CHECK(request(*observer, "operation", {{"operation_id", moving.at("operation_id")}})
+              .at("outcome") == "accepted");
+    CHECK(rig.controller->cancellations() == 0);
     jogger.reset();
     CHECK(wait_operation(*observer, moving).at("outcome") == "cancelled");
     CHECK(rig.controller->cancellations() >= 1);
