@@ -430,6 +430,26 @@ TEST_CASE("Send credit follows paired replies and includes each terminator") {
     CHECK(rig.last<LineEvent>().result == LineResult::unavailable);
 }
 
+TEST_CASE("Status traffic neither consumes nor releases a program reservation") {
+    Harness rig;
+    rig.open();
+    rig.submit(LineId{1}, "G1 X1");
+    rig.session->request_status(StatusRequestId{1});
+    rig.drain();
+    REQUIRE(rig.wire->writes().back() == "?");
+    rig.feed("<Run|MPos:1,0,0>\n");
+    rig.submit(LineId{2}, "G1 X2");
+    REQUIRE(rig.wire->writes().back() == "G1 X2\n");
+    rig.submit(LineId{3}, "G1 X3");
+    CHECK(rig.count(LineId{3}, LineResult::backpressure) == 1);
+    rig.feed("o");
+    CHECK(rig.count(LineId{1}, LineResult::acknowledged) == 0);
+    rig.feed("k\nok\n");
+    CHECK(rig.count(LineId{1}, LineResult::acknowledged) == 1);
+    CHECK(rig.count(LineId{2}, LineResult::acknowledged) == 1);
+    CHECK(std::ranges::count(rig.wire->writes(), "G1 X3\n") == 0);
+}
+
 TEST_CASE("A recognized dialect without a window uses one outstanding line") {
     Harness rig;
     rig.open(kSingleLine);
@@ -535,9 +555,15 @@ TEST_CASE("Prior transport callbacks cannot cross a reconnect") {
     rig.drain();
     rig.open();
     const auto sequence = rig.last<StatusObservation>().sequence;
-    late_read(boost::asio::error::eof, "");
+    rig.submit(LineId{1}, "G1 X2");
+    SECTION("delayed EOF") { late_read(boost::asio::error::eof, ""); }
+    SECTION("delayed reply") { late_read({}, "ok\n"); }
     rig.drain();
     CHECK(rig.last<StatusObservation>().sequence == sequence);
+    REQUIRE(rig.count(LineId{1}, LineResult::acknowledged) == 0);
+    rig.feed("ok\n");
+    CHECK(rig.count(LineId{1}, LineResult::acknowledged) == 1);
+    CHECK(std::ranges::count(rig.wire->writes(), "G1 X2\n") == 1);
     CHECK(rig.last<SessionChange>().state == SessionState::ready);
     rig.feed("", boost::asio::error::eof);
     CHECK(rig.last<SessionChange>().state == SessionState::faulted);

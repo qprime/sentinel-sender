@@ -57,6 +57,7 @@
     "Reset retires both queued and silently executing homing commands",
     "Send credit follows paired replies and includes each terminator",
     "Settings discovery reads booleans with optional GD32 descriptions",
+    "Status traffic neither consumes nor releases a program reservation",
     "The first program write requires the confirmed status until dispatch",
     "Work XY restore encodes a stationary G54 write in the active units"
   ],
