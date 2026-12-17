@@ -133,6 +133,7 @@
     "An incomplete settings read invalidates contradicted unit evidence",
     "CLI and socket settings read the full controller report each time",
     "CLI and socket settings writes verify the Genmitsu readback",
+    "Checkpoint pages exclude their cursor and unknown plans cannot authorize motion",
     "Checkpoint recovery refuses a formerly verified position when status goes stale",
     "Checkpoint recovery rejects missing position, offset drift and modified staged bytes",
     "Command discovery works and a second service cannot replace the active endpoint",

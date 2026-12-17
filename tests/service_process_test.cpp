@@ -2458,6 +2458,30 @@ void check_recovery_journal(const Fixture& rig, const Json& replayed,
     CHECK(read_file(expected.staged) == read_file(run / "program.nc"));
 }
 
+TEST_CASE("Checkpoint pages exclude their cursor and unknown plans cannot authorize motion",
+          "[recovery]") {
+    const Fixture rig(Fixture::MachineConfig{machine_recovery_config()});
+    seed_recovery_journal(rig);
+    auto client = rig.client();
+    auto page = wait_operation(
+        *client,
+        request(*client, "checkpoints",
+                {{"run_id", kOldRun}, {"before_sequence", kNewerCheckpoint}}, "inspect-older"));
+    REQUIRE(page.at("outcome") == "completed");
+    const auto& details = page.at("details");
+    REQUIRE(details.at("checkpoints").size() == 1);
+    CHECK(details.at("checkpoints").front().at("sequence") == kOlderCheckpoint);
+    CHECK(details.at("before_sequence").is_null());
+    const auto selected = select_older_recovery(rig);
+    const auto wrong = selected.at("plan_id").get<std::string>() + "-old";
+    for (const auto* verb : {"recover-setup", "recover", "recover-spindle"}) {
+        CAPTURE(verb);
+        CHECK(recovery_request(*client, verb, wrong).at("outcome") == "rejected");
+    }
+    CHECK(rig.controller->recovery_trace().empty());
+    CHECK(rig.controller->program_lines() == 0);
+}
+
 TEST_CASE("Recovery rewinds to the next sendable line and waits for separate spindle approval",
           "[recovery]") {
     const Fixture rig(Fixture::MachineConfig{machine_recovery_config()});
