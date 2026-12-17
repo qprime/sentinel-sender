@@ -146,6 +146,9 @@ TEST_CASE("The first program write requires the confirmed status until dispatch"
     SECTION("a newer Idle observation supersedes the checked one") {
         rig.feed("<Idle|MPos:1,-20,20,0>\r\n");
     }
+    SECTION("a new offset supersedes the start even at the same machine position") {
+        rig.feed("<Idle|MPos:0,-20,20,0|WCO:1,2,3,0>\r\n");
+    }
     SECTION("a hold vetoes a first block waiting for the serial writer") {
         rig.session->send_realtime(RealtimeCommand::hold);
         rig.drain();

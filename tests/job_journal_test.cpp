@@ -215,6 +215,23 @@ TEST_CASE("Program end waits for buffered motion to reach correlated Idle") {
     CHECK_FALSE(boundary.terminal);
     rig.job.on_saved(std::nullopt, rig.now);
     CHECK(std::get<SendJobLine>(rig.actions.back()).text == ending);
+    rig.accept(3);
+    CHECK(rig.job.snapshot().progress.completed == 2);
+    const auto final_request = std::get<ObserveJob>(rig.actions.back()).request;
+    auto old = rig.status(ControllerState::idle, final_request);
+    old.observed_at = rig.now - 1ms;
+    rig.job.on_controller(old, rig.now);
+    auto previous_session = rig.status(ControllerState::idle, final_request);
+    previous_session.epoch = kEpoch - 1;
+    rig.job.on_controller(previous_session, rig.now);
+    CHECK(rig.job.snapshot().progress.completed == 2);
+    REQUIRE(std::holds_alternative<ObserveJob>(rig.actions.back()));
+    rig.response(ControllerState::idle);
+    REQUIRE(std::get<core::JobRecord>(rig.actions.back()).terminal);
+    CHECK(rig.job.snapshot().state == JobState::finalizing);
+    rig.job.on_saved(core::Failure{"disk full", {}}, rig.now);
+    CHECK(rig.job.snapshot().state == JobState::failed);
+    CHECK(rig.job.snapshot().reason.find("disk full") != std::string::npos);
 }
 
 TEST_CASE("Unknown positions record progress and leave a checkpoint ineligible") {
