@@ -1,6 +1,12 @@
 # Machine service and command interface
 
-`sentinel-service` owns the controller connection, the active job, and the journal workers. From the repository root, use the [development build](../cpp-build.md) and a [settings TOML file](journal.md#configuration). Run the service in one terminal and the CLI in another under the same account.
+Use the command line or the local JSON API to set up a CNC router, run G-code and monitor the machine. Both interfaces use the same [command catalog](#command-catalog). The service owns the controller connection and the active job, so several clients can follow the same run.
+
+A script can wait for an operation to finish or use `--submit` on supported commands to get an operation ID. For example, after submitting `home`, a client can poll `operation` for the result. Sender confirms homing only after GRBL acknowledges the command and a new status report gives both the Idle state and the machine position. The client can then decide whether to proceed with [work setup](#work-zero-and-managed-runs).
+
+## Connecting to the service
+
+From the repository root, use the [development build](../cpp-build.md) and a [settings TOML file](journal.md#configuration). Run the service in one terminal and the CLI in another under the same account.
 
 ```sh
 build/dev/service/sentinel-service --config sender.toml
@@ -10,6 +16,11 @@ build/dev/service/sentinel-service --config sender.toml
 build/dev/cli/sentinel-sender status --json
 build/dev/cli/sentinel-sender discover --json
 build/dev/cli/sentinel-sender settings --json
+```
+
+The `home` and `run` examples below request machine motion. Each `run` requests a separate job. To check the second job, replace `OPERATION_ID` with the ID returned by `--submit`.
+
+```sh
 build/dev/cli/sentinel-sender home --json
 build/dev/cli/sentinel-sender run ./panel.nc --json
 build/dev/cli/sentinel-sender run ./relief.nc --submit --json

@@ -1,17 +1,21 @@
 # SentinelSender architecture
 
-One C++ service on a Raspberry Pi owns one machine connection. The CLI and other clients use the service's versioned JSON API over a Unix socket. Machine commands currently use GRBL 1.1 over USB serial.
+One C++ service on a Raspberry Pi controls one CNC machine. A script can start a job, an operator can request a feed hold from a terminal and a monitoring application can follow the same run. All three use the same versioned JSON API over a local Unix socket. Only the service communicates with GRBL.
 
 ```mermaid
-flowchart LR
-    Clients["CLI and local clients"] <-->|"JSON over Unix socket"| Service["Machine service"]
-    Service <-->|"Events and actions"| Job["Job engine"]
-    Service <-->|"Evidence and actions"| Recovery["Recovery workflow"]
-    Service <-->|"Staging and records"| Journal["Journal worker"]
-    Service <-->|"Commands and observations"| Session["Controller session"]
-    Session <-->|"USB serial"| Controller["GRBL controller"]
-    UPS["NUT UPS monitor"] -->|"Power readings"| Service
+flowchart TD
+    CLI["CLI or script"] <-->|"Commands and results"| Service["Machine service"]
+    App["Monitoring application"] <-->|"Status and events"| Service
+    Profile["Machine profile"] -->|"Travel limits"| Service
+    Service <-->|"Planned path and result"| Travel["Travel checks"]
+    Service <-->|"Job control and progress"| Job["Job engine"]
+    Service <-->|"Commands and feedback"| Session["Controller session"]
+    Session <-->|"USB serial"| Controller["GRBL 1.1"]
 ```
+
+The service uses the machine profile and current controller state to decide which operations can proceed. For example, before moving the tool across the workpiece during a [managed run](commands.md#work-zero-and-managed-runs), it checks the height reported by GRBL against the clearance specified for the job. If the position is missing, the service withholds the move.
+
+The [job execution sequence](#a-run-from-request-to-completion) shows where Sender stages the file, checks the planned path and verifies the controller’s responses. The [journal](#staging-and-journal) stores the program and run records independently of the client that submitted the job.
 
 ## Where do I change…?
 

@@ -6,6 +6,10 @@
 - Consult the [README](README.md) when a task depends on product scope or current support. Read the applicable [contracts](docs/contracts/) and [safety invariants](docs/invariants/) before changing behavior.
 - Report conflicting requirements or unsafe assumptions before proceeding.
 
+## Describing the project
+
+Use the [README](README.md) as the starting point for project descriptions. Sender is a headless service for automating CNC setup, operation and monitoring. Explain what a script or application can request and what Sender verifies with the controller. Sentinel Live provides the natural language interface. Checkpoint recovery and optional UPS monitoring are supporting features.
+
 ## C++ policy
 
 - Before writing or editing C++, read the [POLC generation index](policy/generation/index.md). Follow its coding standard and the guidance for the parts of the code you will change.
